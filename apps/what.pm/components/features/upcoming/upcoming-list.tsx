@@ -25,11 +25,12 @@ import {
 import { ArrowUp, Check } from "@phosphor-icons/react/ssr";
 
 async function postBook(
-  path: "/api/up-next" | "/api/read",
+  path: "/api/up-next" | "/api/read" | "/api/not-interested",
   formData: FormData,
+  method: "POST" | "DELETE" = "POST",
 ) {
   const res = await fetch(path, {
-    method: "POST",
+    method,
     headers: { "content-type": "application/json" },
     body: JSON.stringify(Object.fromEntries(formData)),
   });
@@ -66,7 +67,7 @@ const monthName = (month: string) =>
     year: "numeric",
   });
 
-type Status = "up-next" | "read" | null;
+type Status = "up-next" | "read" | "hidden" | null;
 
 function Description({ runs }: { runs: Run[] }) {
   return (
@@ -109,8 +110,8 @@ function BookRow({
   status: Status;
   out: boolean;
 } & GenreFilter) {
-  const [marked, setMarked] = useState<Status>(null);
-  const shown = marked ?? status;
+  const [marked, setMarked] = useState<Status | undefined>(undefined);
+  const shown = marked === undefined ? status : marked;
   const goodreads = sourceOf({
     itemtype: "Book",
     external_id: null,
@@ -163,14 +164,41 @@ function BookRow({
       actions={
         shown === "up-next" ? (
           <Link
-            href="/discover/for-you#up-next"
+            href="/discover#to-read"
             className="inline-flex items-center gap-1 bg-ink px-1.5 py-0.5 text-paper"
           >
             <Check aria-hidden="true" />
-            On Up next
+            On To read
           </Link>
         ) : shown === "read" ? (
           <span>Read</span>
+        ) : shown === "hidden" ? (
+          <>
+            <span>Not interested</span>
+            <QuietActions
+              subject={book.title}
+              fields={{
+                title: book.title,
+                author: book.authors[0] ?? "",
+                year: book.releaseDate.slice(0, 4),
+              }}
+              actions={[
+                {
+                  label: "Undo",
+                  ariaLabel: `Stop hiding ${book.title}`,
+                  action: async (formData) => {
+                    const result = await postBook(
+                      "/api/not-interested",
+                      formData,
+                      "DELETE",
+                    );
+                    if (!result.error) setMarked(null);
+                    return result;
+                  },
+                },
+              ]}
+            />
+          </>
         ) : (
           <QuietActions
             subject={book.title}
@@ -181,8 +209,8 @@ function BookRow({
             }}
             actions={[
               {
-                label: "+ Up next",
-                ariaLabel: `Put ${book.title} on Up next`,
+                label: "+ To read",
+                ariaLabel: `Put ${book.title} on To read`,
                 action: async (formData) => {
                   const result = await postBook("/api/up-next", formData);
                   if (!result.error) setMarked("up-next");
@@ -195,6 +223,18 @@ function BookRow({
                 action: async (formData) => {
                   const result = await postBook("/api/read", formData);
                   if (!result.error) setMarked("read");
+                  return result;
+                },
+              },
+              {
+                label: "Not interested",
+                ariaLabel: `Hide ${book.title}: not interested`,
+                action: async (formData) => {
+                  const result = await postBook(
+                    "/api/not-interested",
+                    formData,
+                  );
+                  if (!result.error) setMarked("hidden");
                   return result;
                 },
               },
@@ -212,6 +252,7 @@ interface Props {
   books: UpcomingBook[];
   upNext: string[];
   read: string[];
+  hidden: string[];
   today: string;
 }
 
@@ -386,10 +427,26 @@ function FilterBar({
   );
 }
 
-export function UpcomingList({ books, upNext, read, today }: Props) {
+export function UpcomingList({
+  books: all,
+  upNext,
+  read,
+  hidden,
+  today,
+}: Props) {
   const searchParams = useSearchParams();
   const monthParam = searchParams.get("month");
   const currentMonth = today.slice(0, 7);
+
+  // Books marked not interested stay out of sight unless asked for
+  const [showHidden, setShowHidden] = useState(false);
+  const isHidden = new Set(hidden);
+  const hiddenCount = all.filter((book) =>
+    isHidden.has(titleKey(book.title)),
+  ).length;
+  const books = showHidden
+    ? all
+    : all.filter((book) => !isHidden.has(titleKey(book.title)));
 
   // Months before this one stay folded away unless asked for, or linked to
   const [revealed, setRevealed] = useState(false);
@@ -409,7 +466,13 @@ export function UpcomingList({ books, upNext, read, today }: Props) {
   const inLog = new Set(read);
   const statusOf = (book: UpcomingBook): Status => {
     const key = titleKey(book.title);
-    return onUpNext.has(key) ? "up-next" : inLog.has(key) ? "read" : null;
+    return onUpNext.has(key)
+      ? "up-next"
+      : inLog.has(key)
+        ? "read"
+        : isHidden.has(key)
+          ? "hidden"
+          : null;
   };
   const inGenre = (picked: string | null) =>
     visible.filter((book) =>
@@ -476,8 +539,27 @@ export function UpcomingList({ books, upNext, read, today }: Props) {
     else window.scrollTo({ top: 0, behavior: "instant" });
   }, [genre, monthParam, shownKey]);
 
+  const hiddenToggle = hiddenCount > 0 && (
+    <p className="mt-14 font-mono text-xs text-ink-soft">
+      {formatPlural(hiddenCount, "book")} hidden as not interested ·{" "}
+      <button
+        type="button"
+        aria-pressed={showHidden}
+        onClick={() => setShowHidden(!showHidden)}
+        className="link cursor-pointer hover:text-ink"
+      >
+        {showHidden ? "Hide them again" : "Show them"}
+      </button>
+    </p>
+  );
+
   if (books.length === 0) {
-    return <p className="text-ink-soft">Nothing new right now.</p>;
+    return (
+      <>
+        <p className="text-ink-soft">Nothing new right now.</p>
+        {hiddenToggle}
+      </>
+    );
   }
 
   const jump = (month: string) => {
@@ -562,6 +644,7 @@ export function UpcomingList({ books, upNext, read, today }: Props) {
           />
         ))}
       </div>
+      {hiddenToggle}
     </div>
   );
 }

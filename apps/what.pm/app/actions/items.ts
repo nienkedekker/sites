@@ -190,7 +190,7 @@ export const startUpNextAction = async (
 
     updateTag(ITEMS_TAG);
     updateTag(WANTED_TAG);
-    revalidatePath("/discover/for-you");
+    revalidatePath("/discover");
     return { error: null };
   } catch (error) {
     console.error("Unexpected error in startUpNextAction:", error);

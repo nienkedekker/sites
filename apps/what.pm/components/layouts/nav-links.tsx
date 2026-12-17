@@ -8,30 +8,19 @@ import UiNavLinks from "@nienke/ui/nav-links";
 import { useAuth } from "@/providers/auth-provider";
 import {
   CREATE_LINK,
-  DISCOVER_LINKS,
   isWithin,
   SIGNED_IN_LINKS,
   SITE_LINKS,
 } from "@/components/layouts/site-links";
-import { NavMenu } from "@/components/layouts/nav-menu";
 import { ThemeToggle } from "@/components/layouts/theme-toggle";
 
 // The path is unknown while a dynamic route's shell prerenders, so the
 // Suspense fallback renders these links with nothing marked current
-export function NavLinks({ upcoming }: { upcoming: boolean }) {
-  return <NavLinksFor pathname={usePathname()} upcoming={upcoming} />;
+export function NavLinks() {
+  return <NavLinksFor pathname={usePathname()} />;
 }
 
-export function NavLinksFor({
-  pathname,
-  upcoming,
-}: {
-  pathname: string | null;
-  upcoming: boolean;
-}) {
-  const discover = DISCOVER_LINKS.filter(
-    ({ href }) => upcoming || href !== "/discover",
-  );
+export function NavLinksFor({ pathname }: { pathname: string | null }) {
   const { isLoggedIn } = useAuth();
   const [open, setOpen] = useState(false);
   const [menuPathname, setMenuPathname] = useState(pathname);
@@ -58,19 +47,9 @@ export function NavLinksFor({
       <div className="hidden md:block">
         {isLoggedIn ? (
           <ul className="nav-links">
-            {SIGNED_IN_LINKS.map((link) =>
-              link.href === "/discover" ? (
-                <NavMenu
-                  key={link.href}
-                  label={link.label}
-                  section={link.href}
-                  links={discover}
-                  pathname={pathname}
-                />
-              ) : (
-                <NavItem key={link.href} {...link} pathname={pathname} />
-              ),
-            )}
+            {SIGNED_IN_LINKS.map((link) => (
+              <NavItem key={link.href} {...link} pathname={pathname} />
+            ))}
             <li className="ml-2">
               <Link
                 href={CREATE_LINK.href}
@@ -114,13 +93,7 @@ export function NavLinksFor({
         className="own-grain absolute inset-x-0 top-full border-b border-rule bg-paper md:hidden"
       >
         <ul className="mx-auto max-w-6xl divide-y divide-rule px-4 font-geist text-base font-medium">
-          {(isLoggedIn
-            ? [
-                ...discover,
-                ...SIGNED_IN_LINKS.filter(({ href }) => href !== "/discover"),
-              ]
-            : SITE_LINKS
-          ).map((link) => (
+          {(isLoggedIn ? SIGNED_IN_LINKS : SITE_LINKS).map((link) => (
             <MenuItem
               key={link.href}
               {...link}

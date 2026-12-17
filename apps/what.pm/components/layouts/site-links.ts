@@ -9,11 +9,6 @@ export const SIGNED_IN_LINKS = [
   ...SITE_LINKS,
 ] as const;
 
-export const DISCOVER_LINKS = [
-  { href: "/discover", label: "New releases" },
-  { href: "/discover/for-you", label: "For you" },
-] as const;
-
 export const CREATE_LINK = { href: "/create", label: "Create" } as const;
 
 export const isWithin = (pathname: string | null, href: string) =>

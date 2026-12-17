@@ -98,16 +98,6 @@ const pickTitle = z.string().trim().min(1).max(200);
 
 export const pickKeySchema = z.object(pickKeyFields);
 
-export const pickKeysSchema = z.array(pickKeySchema).min(1).max(500);
-
-export const dismissSchema = z
-  .object({
-    ...pickKeyFields,
-    title: pickTitle,
-    kind: z.enum(["not_for_me", "seen"]),
-  })
-  .refine(hasExternalId, externalIdIssue);
-
 export const upNextSchema = z
   .object({
     ...pickKeyFields,

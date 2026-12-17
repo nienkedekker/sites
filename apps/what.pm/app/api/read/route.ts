@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     );
     if (error) return serverError("marking a new release read", error);
 
-    revalidatePath("/discover/for-you");
+    revalidatePath("/discover");
     return NextResponse.json({ error: null });
   } catch (error) {
     return serverError("marking a new release read", error);

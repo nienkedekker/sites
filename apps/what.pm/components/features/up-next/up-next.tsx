@@ -16,6 +16,7 @@ import { ItemTitle } from "@/components/ui/item-row";
 import { Cover } from "@/components/ui/cover";
 import { OFFLINE_MESSAGE, TYPE_NAMES } from "@/utils/constants/app";
 import { isUnmatched } from "@/utils/data/external-ids";
+import { isComingSoon } from "@/utils/data/upcoming";
 import { addUpNext, removeWanted } from "@/app/actions/recommendations";
 import { startUpNextAction } from "@/app/actions/items";
 import type { ValidItemType } from "@/types/shared";
@@ -27,7 +28,8 @@ export interface QueueItem {
   creator: string | null;
   published_year: number | null;
   cover: string | null;
-  reason?: string | null;
+  // When it comes out, if known: tells what's still to come from what's out
+  releaseDate?: string | null;
   saving?: boolean;
 }
 
@@ -51,7 +53,113 @@ const formOf = (fields: Record<string, string | number | null | undefined>) => {
 
 const OFFLINE: Result = { error: OFFLINE_MESSAGE };
 
-export function UpNext({ items }: { items: QueueItem[] }) {
+const outOn = (item: QueueItem) =>
+  item.releaseDate
+    ? `out ${new Date(`${item.releaseDate}T00:00:00Z`).toLocaleDateString(
+        "en-GB",
+        { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" },
+      )}`
+    : item.published_year
+      ? `out ${item.published_year}`
+      : null;
+
+function SectionHeader({
+  id,
+  count,
+  children,
+}: {
+  id: string;
+  count: number;
+  children: ReactNode;
+}) {
+  return (
+    <header className="flex items-end justify-between gap-4 border-b border-rule pb-3">
+      <h2 id={id} className="display display-section text-ink">
+        {children}
+      </h2>
+      <p className="pb-1 font-mono text-xs text-ink-soft tabular-nums">
+        {count}
+      </p>
+    </header>
+  );
+}
+
+function SubHeading({ children }: { children: ReactNode }) {
+  return (
+    <h3 className="mt-8 border-b border-line pb-2 font-mono text-xs uppercase tracking-[0.06em] text-ink-soft first:mt-4">
+      {children}
+    </h3>
+  );
+}
+
+// Books to read and movies and shows to watch both split the same way: what's
+// out can be started now, what isn't waits and downloads once it's out
+function QueueList({
+  items,
+  today,
+  empty,
+  onRemove,
+}: {
+  items: QueueItem[];
+  today: string;
+  empty: string;
+  onRemove: (item: QueueItem) => void;
+}) {
+  if (items.length === 0) {
+    return <p className="mt-4 text-sm text-ink-faint">{empty}</p>;
+  }
+  // Soonest first; a title with only a year, after the ones with a date
+  const soon = items
+    .filter((item) => isComingSoon(item, today))
+    .sort(
+      (a, b) =>
+        (a.releaseDate ?? "9").localeCompare(b.releaseDate ?? "9") ||
+        (a.published_year ?? 0) - (b.published_year ?? 0),
+    );
+  const available = items.filter((item) => !isComingSoon(item, today));
+  const split = soon.length > 0 && available.length > 0;
+  return (
+    <>
+      {split && <SubHeading>Available now</SubHeading>}
+      {available.length > 0 && (
+        <ol className={split ? "" : "mt-4"}>
+          {available.map((item, i) => (
+            <QueueRow
+              key={keyOf(item)}
+              item={item}
+              number={i + 1}
+              onRemove={() => onRemove(item)}
+            />
+          ))}
+        </ol>
+      )}
+      {soon.length > 0 && (
+        <>
+          <SubHeading>Coming soon</SubHeading>
+          <ol>
+            {soon.map((item, i) => (
+              <QueueRow
+                key={keyOf(item)}
+                item={item}
+                number={i + 1}
+                soon
+                onRemove={() => onRemove(item)}
+              />
+            ))}
+          </ol>
+        </>
+      )}
+    </>
+  );
+}
+
+export function UpNext({
+  items,
+  today,
+}: {
+  items: QueueItem[];
+  today: string;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [queue, change] = useOptimistic(items, (state, update: Change) =>
     "add" in update
@@ -64,6 +172,8 @@ export function UpNext({ items }: { items: QueueItem[] }) {
     kind: "error" | "info" | "done";
   }>();
   const queued = new Set(queue.map(keyOf));
+  const books = queue.filter((item) => item.itemtype === "Book");
+  const watching = queue.filter((item) => item.itemtype !== "Book");
 
   const run = (update: Change, save: () => Promise<Result>, done: string) => {
     setNotice(undefined);
@@ -89,7 +199,7 @@ export function UpNext({ items }: { items: QueueItem[] }) {
     };
     if (queued.has(keyOf(item))) {
       setNotice({
-        text: `${match.title} is already in your queue.`,
+        text: `${match.title} is already on your list.`,
         kind: "info",
       });
       return;
@@ -137,27 +247,39 @@ export function UpNext({ items }: { items: QueueItem[] }) {
             {notice?.text}
           </span>
         </p>
-
-        {queue.length > 0 && (
-          <>
-            <ol className="mt-8">
-              {queue.map((item, i) => (
-                <QueueRow
-                  key={keyOf(item)}
-                  item={item}
-                  number={i + 1}
-                  onRemove={() => remove(item)}
-                />
-              ))}
-            </ol>
-            {queue.length === 1 && (
-              <p className="mt-4 text-sm text-ink-faint">
-                Nice. Add a few more.
-              </p>
-            )}
-          </>
-        )}
       </div>
+
+      <section
+        id="to-read"
+        aria-labelledby="to-read-heading"
+        className="mt-10 scroll-mt-24"
+      >
+        <SectionHeader id="to-read-heading" count={books.length}>
+          To read
+        </SectionHeader>
+        <QueueList
+          items={books}
+          today={today}
+          empty="No books yet. Add one above, or pick one from the new books below."
+          onRemove={remove}
+        />
+      </section>
+
+      <section
+        id="to-watch"
+        aria-labelledby="to-watch-heading"
+        className="mt-14 scroll-mt-24"
+      >
+        <SectionHeader id="to-watch-heading" count={watching.length}>
+          To watch
+        </SectionHeader>
+        <QueueList
+          items={watching}
+          today={today}
+          empty="No movies or shows yet. Search for one above."
+          onRemove={remove}
+        />
+      </section>
     </>
   );
 }
@@ -221,10 +343,12 @@ function Row({
 function QueueRow({
   item,
   number,
+  soon = false,
   onRemove,
 }: {
   item: QueueItem;
   number: number;
+  soon?: boolean;
   onRemove: () => void;
 }) {
   const [starting, startTransition] = useTransition();
@@ -247,9 +371,9 @@ function QueueRow({
       cover={<Cover src={item.cover} title={item.title} type={item.itemtype} />}
       title={item.title}
       href={item.saving ? undefined : href}
-      meta={[item.creator, item.published_year]}
+      meta={[item.creator, soon ? outOn(item) : item.published_year]}
       type={item.itemtype}
-      note={item.reason}
+      note={soon ? "Downloads by itself once it's out." : null}
       dim={item.saving || starting}
       unlinked={isUnmatched(item.external_id)}
     >
@@ -258,7 +382,7 @@ function QueueRow({
           {error}
         </span>
       )}
-      {item.itemtype !== "Movie" && (
+      {item.itemtype !== "Movie" && !soon && (
         <button
           type="button"
           onClick={start}

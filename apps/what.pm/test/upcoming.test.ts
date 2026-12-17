@@ -4,9 +4,11 @@ import {
   byMonth,
   descriptionRuns,
   favouriteGenres,
+  isComingSoon,
   isEarlier,
   isOut,
   matchesGenres,
+  releaseDates,
   titleKey,
   toUpcoming,
   type HardcoverBook,
@@ -216,5 +218,39 @@ describe("descriptionRuns", () => {
     expect(
       descriptionRuns("<p>One.</p><p>Two &#8212; <script>x</script>three.</p>"),
     ).toEqual([{ text: "One.\n\nTwo — xthree." }]);
+  });
+});
+
+describe("isComingSoon", () => {
+  const today = "2026-12-17";
+
+  it("goes by the release date when there is one", () => {
+    expect(
+      isComingSoon({ published_year: 2027, releaseDate: "2026-12-10" }, today),
+    ).toBe(false);
+    expect(
+      isComingSoon({ published_year: 2026, releaseDate: "2026-12-18" }, today),
+    ).toBe(true);
+    expect(
+      isComingSoon({ published_year: 2026, releaseDate: "2026-12-17" }, today),
+    ).toBe(false);
+  });
+
+  it("falls back to a year still to come, never to this year", () => {
+    expect(isComingSoon({ published_year: 2027 }, today)).toBe(true);
+    expect(
+      isComingSoon({ published_year: 2026, releaseDate: null }, today),
+    ).toBe(false);
+    expect(isComingSoon({ published_year: 1999 }, today)).toBe(false);
+    expect(isComingSoon({ published_year: null }, today)).toBe(false);
+  });
+});
+
+describe("releaseDates", () => {
+  it("finds a queued book by the title the page matches on", () => {
+    const [book] = toUpcoming([raw]);
+    expect(
+      releaseDates([book]).get(titleKey("The Thrice-Bound Fool: A Novel")),
+    ).toBe("2026-10-13");
   });
 });

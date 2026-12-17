@@ -19,12 +19,17 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      { source: "/recs", destination: "/discover/for-you", permanent: true },
+      { source: "/recs", destination: "/discover", permanent: true },
+      {
+        source: "/discover/for-you",
+        destination: "/discover",
+        permanent: false,
+      },
       { source: "/recent", destination: "/discover", permanent: true },
       { source: "/discover/new", destination: "/discover", permanent: true },
       {
         source: "/up-next",
-        destination: "/discover/for-you#up-next",
+        destination: "/discover#to-read",
         permanent: false,
       },
     ];

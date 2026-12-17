@@ -1,6 +1,5 @@
 import "server-only";
 
-export const hasRecs = () => Boolean(process.env.ANTHROPIC_API_KEY);
 export const hasBackups = () => Boolean(process.env.CLOUDFLARE_BUCKET_NAME);
 export const hasUpcoming = () => Boolean(process.env.HARDCOVER_API_TOKEN);
 export const hasNanami = () =>

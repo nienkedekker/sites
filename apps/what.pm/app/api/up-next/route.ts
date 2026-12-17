@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     }
 
     revalidateTag(WANTED_TAG, { expire: 0 });
-    revalidatePath("/discover/for-you");
+    revalidatePath("/discover");
     return NextResponse.json({ error: null });
   } catch (error) {
     return serverError("adding an upcoming book", error);
