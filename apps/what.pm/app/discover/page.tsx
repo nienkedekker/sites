@@ -6,6 +6,11 @@ import { DataLoadingError } from "@/components/features/error-fallbacks";
 import { ItemsListSkeleton } from "@/components/features/skeletons/items-list-skeleton";
 import { UpNext, type QueueItem } from "@/components/features/up-next/up-next";
 import { UpcomingList } from "@/components/features/upcoming/upcoming-list";
+import {
+  earlierMonths,
+  withoutEarlier,
+  type EarlierMonths,
+} from "@/utils/data/earlier";
 import { titleKey, type UpcomingBook } from "@/utils/data/upcoming";
 import { renderTime } from "@/utils/server/clock";
 import { recentBooks } from "@/utils/server/hardcover";
@@ -20,7 +25,11 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export default function DiscoverPage() {
+interface DiscoverProps {
+  searchParams: Promise<{ month?: string | string[] }>;
+}
+
+export default function DiscoverPage({ searchParams }: DiscoverProps) {
   return (
     <>
       <PageHeader className="mb-8">Discover</PageHeader>
@@ -42,7 +51,7 @@ export default function DiscoverPage() {
             </h2>
           </header>
           <Suspense fallback={<ItemsListSkeleton />}>
-            <NewReleases />
+            <NewReleases searchParams={searchParams} />
           </Suspense>
         </section>
       )}
@@ -73,8 +82,11 @@ async function Lists() {
   return <UpNext items={queue} today={today} />;
 }
 
-async function NewReleases() {
+async function NewReleases({ searchParams }: DiscoverProps) {
+  const { month } = await searchParams;
   let books: UpcomingBook[];
+  let earlier: EarlierMonths;
+  let withEarlier: boolean;
   let upNext: string[];
   let read: string[];
   let hidden: string[];
@@ -94,7 +106,6 @@ async function NewReleases() {
     today = new Date(now).toLocaleDateString("sv-SE", {
       timeZone: "Europe/Amsterdam",
     });
-    books = upcoming;
     upNext = (wanted.data ?? []).map((item) => titleKey(item.title));
     // The log doesn't come into it: only what I marked read here counts
     const dismissed = seen.data ?? [];
@@ -104,6 +115,13 @@ async function NewReleases() {
     hidden = dismissed
       .filter((item) => item.kind === "not_for_me")
       .map((item) => titleKey(item.title));
+    // The months before this one are folded away, and a fair share of what
+    // the page would send, so they come with "Earlier" when it's opened, or
+    // here when the address points at one of them
+    earlier = earlierMonths(upcoming, today, new Set(hidden));
+    withEarlier =
+      typeof month === "string" && !!month && month < today.slice(0, 7);
+    books = withEarlier ? upcoming : withoutEarlier(upcoming, today);
   } catch (error) {
     unstable_rethrow(error);
     console.error("Error loading recent books:", error);
@@ -116,6 +134,8 @@ async function NewReleases() {
   return (
     <UpcomingList
       books={books}
+      earlier={earlier}
+      withEarlier={withEarlier}
       upNext={upNext}
       read={read}
       hidden={hidden}

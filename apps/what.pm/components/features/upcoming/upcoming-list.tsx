@@ -13,6 +13,7 @@ import { ItemRow } from "@/components/ui/item-row";
 import { ReadMore } from "@/components/ui/read-more";
 import { QuietActions } from "@/components/features/recs/quiet-actions";
 import { GenreMenu } from "@/components/features/upcoming/genre-menu";
+import type { EarlierMonths } from "@/utils/data/earlier";
 import {
   byMonth,
   genresOf,
@@ -41,6 +42,15 @@ async function postBook(
       ? null
       : (body.error ?? "Something went wrong. Please try again."),
   };
+}
+
+// The books from months before this one, which the page leaves out until
+// they're asked for
+async function fetchEarlier(): Promise<UpcomingBook[]> {
+  const res = await fetch("/api/discover/earlier");
+  if (!res.ok) throw new Error(`Earlier books answered ${res.status}`);
+  const body: { books: UpcomingBook[] } = await res.json();
+  return body.books;
 }
 
 const day = (date: string) =>
@@ -262,6 +272,10 @@ function BookRow({
 
 interface Props {
   books: UpcomingBook[];
+  // The months before this one that have books, and whether the books in
+  // them came with the page or wait for "Earlier"
+  earlier: EarlierMonths;
+  withEarlier: boolean;
   upNext: string[];
   read: string[];
   hidden: string[];
@@ -336,6 +350,7 @@ function FilterBar({
   earlier,
   showEarlier,
   onEarlier,
+  earlierState,
   shown,
   active,
   currentMonth,
@@ -347,6 +362,7 @@ function FilterBar({
   earlier: string[];
   showEarlier: boolean;
   onEarlier: () => void;
+  earlierState: "idle" | "loading" | "failed";
   shown: string[];
   active: string | null;
   currentMonth: string;
@@ -385,10 +401,18 @@ function FilterBar({
               <button
                 type="button"
                 aria-expanded={showEarlier}
+                aria-busy={earlierState === "loading"}
+                disabled={earlierState === "loading"}
                 onClick={onEarlier}
-                className="nav-link cursor-pointer whitespace-nowrap text-ink-soft hover:text-ink"
+                className="nav-link cursor-pointer whitespace-nowrap text-ink-soft hover:text-ink disabled:cursor-wait disabled:opacity-60"
               >
-                {showEarlier ? "Hide earlier" : "Earlier"}
+                {earlierState === "loading"
+                  ? "Loading…"
+                  : earlierState === "failed"
+                    ? "Couldn't load, try again"
+                    : showEarlier
+                      ? "Hide earlier"
+                      : "Earlier"}
               </button>
               {months.length > 0 && dot}
             </li>
@@ -440,7 +464,9 @@ function FilterBar({
 }
 
 export function UpcomingList({
-  books: all,
+  books: sent,
+  earlier: earlierMonths,
+  withEarlier,
   upNext,
   read,
   hidden,
@@ -449,6 +475,18 @@ export function UpcomingList({
   const searchParams = useSearchParams();
   const monthParam = searchParams.get("month");
   const currentMonth = today.slice(0, 7);
+
+  // The books of earlier months arrive when "Earlier" is first opened, unless
+  // the page came with them
+  const [fetched, setFetched] = useState<UpcomingBook[] | null>(null);
+  const [earlierState, setEarlierState] = useState<
+    "idle" | "loading" | "failed"
+  >("idle");
+  const haveEarlier = withEarlier || fetched !== null;
+  const sentIds = new Set(sent.map((book) => book.id));
+  const all = fetched
+    ? [...sent, ...fetched.filter((book) => !sentIds.has(book.id))]
+    : sent;
 
   // Books marked not interested stay out of sight unless asked for
   const [showHidden, setShowHidden] = useState(false);
@@ -462,10 +500,9 @@ export function UpcomingList({
 
   // Months before this one stay folded away unless asked for, or linked to
   const [revealed, setRevealed] = useState(false);
-  const showEarlier = revealed || (!!monthParam && monthParam < currentMonth);
-  const earlier = byMonth(books.filter((book) => isEarlier(book, today))).map(
-    ({ month }) => month,
-  );
+  const showEarlier =
+    haveEarlier && (revealed || (!!monthParam && monthParam < currentMonth));
+  const earlier = showHidden ? earlierMonths.withHidden : earlierMonths.shown;
   const visible = showEarlier
     ? books
     : books.filter((book) => !isEarlier(book, today));
@@ -584,8 +621,25 @@ export function UpcomingList({
     place(month, sections[0]?.month);
   };
 
-  const revealEarlier = () => {
-    flushSync(() => setRevealed(true));
+  const revealEarlier = async () => {
+    if (haveEarlier) {
+      flushSync(() => setRevealed(true));
+    } else {
+      setEarlierState("loading");
+      let loaded: UpcomingBook[];
+      try {
+        loaded = await fetchEarlier();
+      } catch (error) {
+        console.error("Couldn't load the earlier new releases:", error);
+        setEarlierState("failed");
+        return;
+      }
+      flushSync(() => {
+        setFetched(loaded);
+        setRevealed(true);
+        setEarlierState("idle");
+      });
+    }
     const latest = earlier.at(-1);
     if (latest) jump(latest);
   };
@@ -637,6 +691,7 @@ export function UpcomingList({
         earlier={earlier}
         showEarlier={showEarlier}
         onEarlier={showEarlier ? hideEarlier : revealEarlier}
+        earlierState={earlierState}
         shown={sections.map(({ month }) => month)}
         active={active}
         currentMonth={currentMonth}
