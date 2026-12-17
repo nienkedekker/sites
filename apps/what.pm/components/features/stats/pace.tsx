@@ -1,10 +1,8 @@
 import Panel from "@nienke/ui/panel";
 import { formatCount, formatDate } from "@nienke/ui/format";
 import { StatList, StatRow } from "@nienke/ui/stat-list";
-import {
-  PaceChart,
-  type PacePoint,
-} from "@/components/features/charts/pace-chart";
+import { LazyPaceChart } from "@/components/features/charts/lazy-pace-chart";
+import type { PacePoint } from "@/components/features/charts/pace-chart";
 import {
   countBy,
   dayOfYear,
@@ -102,7 +100,7 @@ function TypePace({
       </div>
 
       <div className="mt-3">
-        <PaceChart data={data} color={color} />
+        <LazyPaceChart data={data} color={color} />
       </div>
     </div>
   );

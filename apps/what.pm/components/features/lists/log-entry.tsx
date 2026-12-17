@@ -1,14 +1,10 @@
 import Link from "next/link";
 import TagLink from "@nienke/ui/tag-link";
-import EditItemDialog from "./edit-item-dialog";
-import { ConfirmDeleteDialog } from "@/components/features/confirm-delete-dialog";
-import { deleteItemAction } from "@/app/actions/items";
 import { Item } from "@/types";
-import IsLoggedIn from "@/components/auth/is-logged-in";
 import { ItemBadges } from "@/components/features/lists/item-badges";
-import { ItemSource } from "@/components/features/lists/item-source";
 import { MADE_BY } from "@/components/features/lists/credit";
-import { ItemActions, ItemRow } from "@/components/ui/item-row";
+import OwnerActions from "@/components/features/lists/owner-actions";
+import { ItemRow } from "@/components/ui/item-row";
 import { HighlightText } from "@/components/ui/highlight-text";
 
 function ItemMetadata({ item, query }: { item: Item; query: string }) {
@@ -77,26 +73,7 @@ export function LogEntry({
         )
       }
     >
-      <IsLoggedIn>
-        <ItemActions>
-          <EditItemDialog
-            item={item}
-            onSaved={onSaved}
-            className="link hover:text-ink"
-          />
-          {canDelete && (
-            <ConfirmDeleteDialog
-              description="This action cannot be undone. This will permanently delete the item."
-              action={deleteItemAction}
-              fields={{
-                id: item.id,
-                belongsToYear: item.belongs_to_year,
-              }}
-            />
-          )}
-          <ItemSource item={item} />
-        </ItemActions>
-      </IsLoggedIn>
+      <OwnerActions item={item} canDelete={canDelete} onSaved={onSaved} />
     </ItemRow>
   );
 }
