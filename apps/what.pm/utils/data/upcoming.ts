@@ -140,7 +140,39 @@ function coverOf(book: HardcoverBook): Cover | null {
   return url && width && height ? { url, width, height } : null;
 }
 
+// Hardcover often has a book twice, once plain and once as "Title: A Novel",
+// with the same author and date. They count as one book: the one more people
+// have on their shelves, or else the one with more to show
+const BLURB_SUBTITLE =
+  /\s*[:(]\s*(?:a|an|the)\s+(?:\w+\s+){0,2}(?:novel|thriller|memoir|mystery|story|stories|collection|romance|fantasy)\)?\s*$/i;
+
+const sameBook = (book: UpcomingBook) =>
+  [
+    normalizeTitle(book.title.replace(BLURB_SUBTITLE, "")),
+    normalizeTitle(book.authors[0] ?? ""),
+    book.releaseDate,
+  ].join("|");
+
+const weight = (book: UpcomingBook) =>
+  book.readers * 1e6 +
+  (book.cover ? 1e5 : 0) +
+  (book.description?.reduce((total, run) => total + run.text.length, 0) ?? 0);
+
+export function withoutRepeats(books: UpcomingBook[]): UpcomingBook[] {
+  const best = new Map<string, UpcomingBook>();
+  for (const book of books) {
+    const key = sameBook(book);
+    const kept = best.get(key);
+    if (!kept || weight(book) > weight(kept)) best.set(key, book);
+  }
+  return books.filter((book) => best.get(sameBook(book)) === book);
+}
+
 export function toUpcoming(books: HardcoverBook[]): UpcomingBook[] {
+  return withoutRepeats(toBooks(books));
+}
+
+function toBooks(books: HardcoverBook[]): UpcomingBook[] {
   return books.flatMap((book) => {
     const title = book.title?.trim();
     if (!title || !book.release_date) return [];

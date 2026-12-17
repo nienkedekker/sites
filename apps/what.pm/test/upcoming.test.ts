@@ -11,6 +11,7 @@ import {
   releaseDates,
   titleKey,
   toUpcoming,
+  withoutRepeats,
   type HardcoverBook,
 } from "@/utils/data/upcoming";
 
@@ -119,9 +120,27 @@ describe("genresIn", () => {
 describe("byMonth", () => {
   it("groups by month, by day within it, the most anticipated first on a day", () => {
     const books = toUpcoming([
-      { ...raw, id: 1, release_date: "2026-11-03", users_count: 10 },
-      { ...raw, id: 2, release_date: "2026-10-27", users_count: 5 },
-      { ...raw, id: 3, release_date: "2026-11-03", users_count: 90 },
+      {
+        ...raw,
+        id: 1,
+        title: "One",
+        release_date: "2026-11-03",
+        users_count: 10,
+      },
+      {
+        ...raw,
+        id: 2,
+        title: "Two",
+        release_date: "2026-10-27",
+        users_count: 5,
+      },
+      {
+        ...raw,
+        id: 3,
+        title: "Three",
+        release_date: "2026-11-03",
+        users_count: 90,
+      },
     ]);
     expect(
       byMonth(books).map(({ month, books }) => [month, books.map((b) => b.id)]),
@@ -271,5 +290,43 @@ describe("releaseDates", () => {
     expect(
       releaseDates([book]).get(titleKey("The Thrice-Bound Fool: A Novel")),
     ).toBe("2026-10-13");
+  });
+});
+
+describe("withoutRepeats", () => {
+  const entry = (
+    id: number,
+    title: string,
+    readers: number,
+    over: Partial<HardcoverBook> = {},
+  ) =>
+    toUpcoming([
+      {
+        ...raw,
+        id,
+        title,
+        users_count: readers,
+        release_date: "2027-01-19",
+        ...over,
+      },
+    ])[0];
+
+  it("keeps the better known of a book listed plain and as a novel", () => {
+    const plain = entry(1, "Paradox Inc", 40);
+    const novel = entry(2, "Paradox Inc.: A Novel", 9);
+    expect(withoutRepeats([novel, plain])).toEqual([plain]);
+    expect(withoutRepeats([plain, novel])).toEqual([plain]);
+  });
+
+  it("keeps books that only share a start of the title, or an author, or a date", () => {
+    const books = [
+      entry(1, "Dune: Messiah", 10),
+      entry(2, "Dune", 10),
+      entry(3, "Dune", 10, { release_date: "2027-02-02" }),
+      entry(4, "Dune", 10, {
+        cached_contributors: [{ author: { name: "Someone Else" } }],
+      }),
+    ];
+    expect(withoutRepeats(books)).toHaveLength(4);
   });
 });
