@@ -191,15 +191,34 @@ export const normalizeTitle = (title: string) =>
 
 const withoutBrackets = (title: string) => title.replace(/\([^)]*\)/g, " ");
 
-function titlesMatch(book: string, screen: string) {
-  const a = normalizeTitle(withoutBrackets(book));
-  const b = normalizeTitle(withoutBrackets(screen));
-  if (a.length < 3) return false;
-  if (a === b) return true;
-  return (
-    b.startsWith(`${a} `) &&
-    /^(part|chapter|volume|vol) /.test(b.slice(a.length + 1))
-  );
+const SEQUEL = /^(part|chapter|volume|vol) /;
+
+// The books a screen title can be an adaptation of, in log order: the book
+// with that very title, or one whose title it continues with a part, chapter
+// or volume ("Dune" for "Dune: Part Two"). Titles are normalised once, and a
+// screen only looks at the prefixes that end at a space, so it's no longer
+// every book against every screen
+function bookIndex(books: TypedItem[]) {
+  const byTitle = new Map<string, { book: TypedItem; at: number }[]>();
+  books.forEach((book, at) => {
+    const title = normalizeTitle(withoutBrackets(book.title));
+    if (title.length < 3) return;
+    const same = byTitle.get(title) ?? [];
+    same.push({ book, at });
+    byTitle.set(title, same);
+  });
+
+  return (screenTitle: string) => {
+    const title = normalizeTitle(withoutBrackets(screenTitle));
+    const found = [...(byTitle.get(title) ?? [])];
+    for (let space = title.indexOf(" "); space !== -1;) {
+      if (SEQUEL.test(title.slice(space + 1))) {
+        found.push(...(byTitle.get(title.slice(0, space)) ?? []));
+      }
+      space = title.indexOf(" ", space + 1);
+    }
+    return found.sort((a, b) => a.at - b.at).map(({ book }) => book);
+  };
 }
 
 export function findAdaptations(items: TypedItem[]): Adaptation[] {
@@ -207,6 +226,15 @@ export function findAdaptations(items: TypedItem[]): Adaptation[] {
   const screens = items.filter(
     (item) => item.itemtype !== "Book" && item.based_on,
   );
+  const booksFor = bookIndex(books);
+  const authors = new Map<TypedItem, string[]>();
+  const authorsOf = (book: TypedItem) => {
+    const known = authors.get(book);
+    if (known) return known;
+    const names = splitNames(book.author).map(normalizeTitle);
+    authors.set(book, names);
+    return names;
+  };
   const pairs = new Map<
     string,
     {
@@ -219,12 +247,8 @@ export function findAdaptations(items: TypedItem[]): Adaptation[] {
 
   for (const screen of screens) {
     const sources = new Set(splitNames(screen.based_on).map(normalizeTitle));
-    for (const book of books) {
-      if (!titlesMatch(book.title, screen.title)) continue;
-      const sameAuthor = splitNames(book.author).some((name) =>
-        sources.has(normalizeTitle(name)),
-      );
-      if (!sameAuthor) continue;
+    for (const book of booksFor(screen.title)) {
+      if (!authorsOf(book).some((name) => sources.has(name))) continue;
 
       const key = `${normalizeTitle(book.title)}|${normalizeTitle(screen.title)}`;
       const existing = pairs.get(key);

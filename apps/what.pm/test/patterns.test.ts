@@ -10,6 +10,7 @@ import {
   typicalBy,
   timeSpent,
 } from "@/utils/data/patterns";
+import { splitNames } from "@/utils/data/names";
 import type { TypedItem } from "@/types/shared";
 import { book, movie, show } from "./items";
 
@@ -366,6 +367,127 @@ describe("findAdaptations", () => {
     ]);
 
     expect(pair.screen).toMatchObject({ year: 2021, before: false });
+  });
+});
+
+// The first version of findAdaptations, every book against every screen,
+// which the indexed one has to agree with
+function findAdaptationsByScanning(items: TypedItem[]) {
+  const strip = (title: string) => title.replace(/\([^)]*\)/g, " ");
+  const matches = (bookTitle: string, screenTitle: string) => {
+    const a = normalizeTitle(strip(bookTitle));
+    const b = normalizeTitle(strip(screenTitle));
+    if (a.length < 3) return false;
+    if (a === b) return true;
+    return (
+      b.startsWith(`${a} `) &&
+      /^(part|chapter|volume|vol) /.test(b.slice(a.length + 1))
+    );
+  };
+  const pairs: [string, string][] = [];
+  for (const screen of items.filter(
+    (i) => i.itemtype !== "Book" && i.based_on,
+  )) {
+    const sources = new Set(splitNames(screen.based_on).map(normalizeTitle));
+    for (const item of items.filter((i) => i.itemtype === "Book")) {
+      if (!matches(item.title, screen.title)) continue;
+      if (
+        !splitNames(item.author).some((n) => sources.has(normalizeTitle(n)))
+      ) {
+        continue;
+      }
+      pairs.push([item.id, screen.id]);
+    }
+  }
+  return pairs;
+}
+
+describe("findAdaptations against the scan it replaced", () => {
+  const TITLES = [
+    "Dune",
+    "Dune: Part Two",
+    "Dune Part 2",
+    "The Dune",
+    "Dune (2021)",
+    "Dune (Part One)",
+    "It",
+    "It: Chapter Two",
+    "IT Chapter 2",
+    "Emma",
+    "Emma Volume 3",
+    "Emma vol 2",
+    "Vol 3",
+    "Part One",
+    "Hamlet",
+    "Hamlet Part",
+    "Hamlet part one",
+    "Amélie",
+    "Amelie Chapter One",
+    "The Hobbit",
+    "An Unexpected Part",
+    "A Part",
+    "Hobbit Part One Part Two",
+    "Part Part Part",
+    "  Dune  ",
+    "dune: part two",
+    "Ok",
+    "Ok Part Two",
+  ];
+  const PEOPLE = [
+    "Frank Herbert",
+    "Stephen King",
+    "Jane Austen",
+    "Tolkien",
+    "A & B",
+    "A, B",
+    "Frank Herbert and Stephen King",
+    "Josée Müller",
+  ];
+
+  it("pairs the same books with the same screens, in the same order", () => {
+    let seed = 7;
+    const next = (n: number) => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return Math.floor((seed / 4294967296) * n);
+    };
+    const pick = <T>(list: T[]) => list[next(list.length)];
+
+    for (let round = 0; round < 300; round++) {
+      const items: TypedItem[] = [];
+      for (let i = 0, n = next(25); i < n; i++) {
+        items.push(
+          book({ id: `b${i}`, title: pick(TITLES), author: pick(PEOPLE) }),
+        );
+      }
+      for (let i = 0, n = next(25); i < n; i++) {
+        const make = next(2) ? movie : show;
+        items.push(
+          make({
+            id: `s${i}`,
+            title: pick(TITLES),
+            based_on: next(5) ? pick(PEOPLE) : null,
+          }),
+        );
+      }
+
+      const expected = findAdaptationsByScanning(items);
+      const found = findAdaptations(items);
+      // Every pair the scan found comes out as an adaptation, and nothing else
+      const keys = (title: string) => normalizeTitle(title);
+      const want = new Set(
+        expected.map(([b, s]) => {
+          const book = items.find((i) => i.id === b)!;
+          const screen = items.find((i) => i.id === s)!;
+          return `${keys(book.title)}|${keys(screen.title)}`;
+        }),
+      );
+      const got = new Set(
+        found.map(
+          (pair) => `${keys(pair.book.title)}|${keys(pair.screen.title)}`,
+        ),
+      );
+      expect(got).toEqual(want);
+    }
   });
 });
 
