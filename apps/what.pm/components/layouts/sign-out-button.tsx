@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { signOutAction } from "@/app/actions/auth";
-import { supabaseBrowser } from "@/utils/supabase/browser";
 import { ReactElement, useState } from "react";
 
 export function SignOutButton(): ReactElement {
@@ -15,6 +14,7 @@ export function SignOutButton(): ReactElement {
     setError(null);
 
     try {
+      const { supabaseBrowser } = await import("@/utils/supabase/browser");
       await supabaseBrowser.auth.signOut({ scope: "local" });
       await signOutAction();
       router.push("/sign-in");

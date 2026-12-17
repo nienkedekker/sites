@@ -53,19 +53,32 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // IMPORTANT: Do not add logic between createServerClient and getUser()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   const pathname = request.nextUrl.pathname;
 
   const isAuthRoute =
     pathname.startsWith("/auth") ||
     pathname.startsWith("/login") ||
     pathname.startsWith("/sign-in");
+  const isGuarded = !isAuthRoute && isProtectedPathname(pathname);
 
-  if (!user && !isAuthRoute && isProtectedPathname(pathname)) {
+  // Only a guarded page needs the Auth server to vouch for the session, and
+  // that's a round trip on every request of someone signed in, link prefetches
+  // included. Everywhere else the proxy only keeps the session cookie fresh:
+  // getSession reads it and goes to the network just to refresh one that's
+  // expiring. Nothing on a public page trusts who this is. (getClaims would
+  // check the token locally, but this project signs with a shared secret, not
+  // keys it can fetch, so it would ask the Auth server anyway)
+  // IMPORTANT: Do not add logic between createServerClient and this call
+  if (!isGuarded) {
+    await supabase.auth.getSession();
+    return supabaseResponse;
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
     const url = request.nextUrl.clone();
     url.pathname = "/sign-in";
     url.searchParams.set(
