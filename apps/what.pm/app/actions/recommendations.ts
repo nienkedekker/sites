@@ -5,7 +5,6 @@ import { WANTED_TAG } from "@/utils/constants/app";
 import { getJson, tmdbUrl } from "@/utils/server/external-api";
 import { createClientForServer } from "@/utils/supabase/server";
 import { pickKeySchema, upNextSchema } from "@/utils/schemas/validation";
-import { VALID_ITEM_TYPES, type ValidItemType } from "@/types/shared";
 
 type SupabaseServer = Awaited<ReturnType<typeof createClientForServer>>;
 

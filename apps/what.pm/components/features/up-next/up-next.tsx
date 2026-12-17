@@ -17,8 +17,8 @@ import { Cover } from "@/components/ui/cover";
 import { OFFLINE_MESSAGE, TYPE_NAMES } from "@/utils/constants/app";
 import { isUnmatched } from "@/utils/data/external-ids";
 import { isComingSoon } from "@/utils/data/upcoming";
+import type { QueueStatus } from "@/utils/data/nanami";
 import { addUpNext, removeWanted } from "@/app/actions/recommendations";
-import { startUpNextAction } from "@/app/actions/items";
 import type { ValidItemType } from "@/types/shared";
 
 export interface QueueItem {
@@ -30,6 +30,8 @@ export interface QueueItem {
   cover: string | null;
   // When it comes out, if known: tells what's still to come from what's out
   releaseDate?: string | null;
+  // What nanami says about it: downloading, not found yet, or arrived
+  status?: QueueStatus | null;
   saving?: boolean;
 }
 
@@ -351,19 +353,7 @@ function QueueRow({
   soon?: boolean;
   onRemove: () => void;
 }) {
-  const [starting, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
   const href = sourceOf({ ...item, author: item.creator })?.href;
-
-  const start = () => {
-    setError(null);
-    startTransition(async () => {
-      const { error } = await startUpNextAction(
-        formOf({ itemtype: item.itemtype, externalId: item.external_id }),
-      ).catch(() => OFFLINE);
-      setError(error);
-    });
-  };
 
   return (
     <Row
@@ -373,30 +363,17 @@ function QueueRow({
       href={item.saving ? undefined : href}
       meta={[item.creator, soon ? outOn(item) : item.published_year]}
       type={item.itemtype}
-      note={soon ? "Downloads by itself once it's out." : null}
-      dim={item.saving || starting}
+      note={
+        item.status?.text ??
+        (soon ? "Downloads by itself once it's out." : null)
+      }
+      dim={item.saving}
       unlinked={isUnmatched(item.external_id)}
     >
-      {error && (
-        <span role="alert" className="text-danger">
-          {error}
-        </span>
-      )}
-      {item.itemtype !== "Movie" && !soon && (
-        <button
-          type="button"
-          onClick={start}
-          disabled={item.saving || starting}
-          aria-label={`Start ${item.title}`}
-          className="cursor-pointer text-ink underline underline-offset-4 disabled:cursor-default"
-        >
-          {starting ? "Starting…" : "Start"}
-        </button>
-      )}
       <button
         type="button"
         onClick={onRemove}
-        disabled={item.saving || starting}
+        disabled={item.saving}
         aria-label={`Remove ${item.title}`}
         className="cursor-pointer text-ink-soft transition-colors hover:text-ink disabled:cursor-default"
       >

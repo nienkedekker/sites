@@ -6,7 +6,6 @@ import { DataLoadingError } from "@/components/features/error-fallbacks";
 import { ItemsListSkeleton } from "@/components/features/skeletons/items-list-skeleton";
 import { UpNext, type QueueItem } from "@/components/features/up-next/up-next";
 import { UpcomingList } from "@/components/features/upcoming/upcoming-list";
-import { fetchAllRows } from "@/utils/data/fetch-all";
 import { titleKey, type UpcomingBook } from "@/utils/data/upcoming";
 import { renderTime } from "@/utils/server/clock";
 import { recentBooks } from "@/utils/server/hardcover";
@@ -58,11 +57,10 @@ async function Lists() {
   let queue: QueueItem[];
   let today: string;
   try {
-    const [queued, now] = await Promise.all([loadQueue(), renderTime()]);
-    queue = queued;
-    today = new Date(now).toLocaleDateString("sv-SE", {
+    today = new Date(await renderTime()).toLocaleDateString("sv-SE", {
       timeZone: "Europe/Amsterdam",
     });
+    queue = await loadQueue(today);
   } catch (error) {
     unstable_rethrow(error);
     console.error("Error loading the to read and to watch lists:", error);
@@ -83,16 +81,8 @@ async function NewReleases() {
   let today: string;
   try {
     const supabase = await createClientForServer();
-    const [upcoming, logged, wanted, seen, now] = await Promise.all([
+    const [upcoming, wanted, seen, now] = await Promise.all([
       recentBooks(),
-      fetchAllRows<{ title: string }>((from, to) =>
-        supabase
-          .from("items")
-          .select("title")
-          .eq("itemtype", "Book")
-          .order("id")
-          .range(from, to),
-      ),
       supabase.from("wanted").select("title").eq("itemtype", "Book"),
       supabase
         .from("dismissed")
@@ -106,11 +96,11 @@ async function NewReleases() {
     });
     books = upcoming;
     upNext = (wanted.data ?? []).map((item) => titleKey(item.title));
-    // Marked read on this page without being logged counts as read too
+    // The log doesn't come into it: only what I marked read here counts
     const dismissed = seen.data ?? [];
-    read = [...logged, ...dismissed.filter((item) => item.kind === "seen")].map(
-      (item) => titleKey(item.title),
-    );
+    read = dismissed
+      .filter((item) => item.kind === "seen")
+      .map((item) => titleKey(item.title));
     hidden = dismissed
       .filter((item) => item.kind === "not_for_me")
       .map((item) => titleKey(item.title));

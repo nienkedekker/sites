@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { externalProps } from "@nienke/ui/external";
 import { formatPlural } from "@nienke/ui/format";
 import { sourceOf } from "@/components/features/lists/item-source";
 import { Cover } from "@/components/ui/cover";
@@ -162,19 +163,54 @@ function BookRow({
         </>
       }
       actions={
-        shown === "up-next" ? (
-          <Link
-            href="/discover#to-read"
-            className="inline-flex items-center gap-1 bg-ink px-1.5 py-0.5 text-paper"
-          >
-            <Check aria-hidden="true" />
-            On To read
-          </Link>
-        ) : shown === "read" ? (
-          <span>Read</span>
-        ) : shown === "hidden" ? (
-          <>
-            <span>Not interested</span>
+        <>
+          {goodreads && (
+            <a
+              href={goodreads.href}
+              className="link hover:text-ink"
+              {...externalProps(goodreads.href)}
+            >
+              Goodreads
+            </a>
+          )}
+          {shown === "up-next" ? (
+            <Link
+              href="/discover#to-read"
+              className="inline-flex items-center gap-1 bg-ink px-1.5 py-0.5 text-paper"
+            >
+              <Check aria-hidden="true" />
+              On To read
+            </Link>
+          ) : shown === "read" ? (
+            <span>Read</span>
+          ) : shown === "hidden" ? (
+            <>
+              <span>Not interested</span>
+              <QuietActions
+                subject={book.title}
+                fields={{
+                  title: book.title,
+                  author: book.authors[0] ?? "",
+                  year: book.releaseDate.slice(0, 4),
+                }}
+                actions={[
+                  {
+                    label: "Undo",
+                    ariaLabel: `Stop hiding ${book.title}`,
+                    action: async (formData) => {
+                      const result = await postBook(
+                        "/api/not-interested",
+                        formData,
+                        "DELETE",
+                      );
+                      if (!result.error) setMarked(null);
+                      return result;
+                    },
+                  },
+                ]}
+              />
+            </>
+          ) : (
             <QuietActions
               subject={book.title}
               fields={{
@@ -184,63 +220,39 @@ function BookRow({
               }}
               actions={[
                 {
-                  label: "Undo",
-                  ariaLabel: `Stop hiding ${book.title}`,
+                  label: "+ To read",
+                  ariaLabel: `Put ${book.title} on To read`,
+                  action: async (formData) => {
+                    const result = await postBook("/api/up-next", formData);
+                    if (!result.error) setMarked("up-next");
+                    return result;
+                  },
+                },
+                {
+                  label: "Already read",
+                  ariaLabel: `Mark ${book.title} as already read`,
+                  action: async (formData) => {
+                    const result = await postBook("/api/read", formData);
+                    if (!result.error) setMarked("read");
+                    return result;
+                  },
+                },
+                {
+                  label: "Not interested",
+                  ariaLabel: `Hide ${book.title}: not interested`,
                   action: async (formData) => {
                     const result = await postBook(
                       "/api/not-interested",
                       formData,
-                      "DELETE",
                     );
-                    if (!result.error) setMarked(null);
+                    if (!result.error) setMarked("hidden");
                     return result;
                   },
                 },
               ]}
             />
-          </>
-        ) : (
-          <QuietActions
-            subject={book.title}
-            fields={{
-              title: book.title,
-              author: book.authors[0] ?? "",
-              year: book.releaseDate.slice(0, 4),
-            }}
-            actions={[
-              {
-                label: "+ To read",
-                ariaLabel: `Put ${book.title} on To read`,
-                action: async (formData) => {
-                  const result = await postBook("/api/up-next", formData);
-                  if (!result.error) setMarked("up-next");
-                  return result;
-                },
-              },
-              {
-                label: "Already read",
-                ariaLabel: `Mark ${book.title} as already read`,
-                action: async (formData) => {
-                  const result = await postBook("/api/read", formData);
-                  if (!result.error) setMarked("read");
-                  return result;
-                },
-              },
-              {
-                label: "Not interested",
-                ariaLabel: `Hide ${book.title}: not interested`,
-                action: async (formData) => {
-                  const result = await postBook(
-                    "/api/not-interested",
-                    formData,
-                  );
-                  if (!result.error) setMarked("hidden");
-                  return result;
-                },
-              },
-            ]}
-          />
-        )
+          )}
+        </>
       }
     >
       {book.description && <Description runs={book.description} />}

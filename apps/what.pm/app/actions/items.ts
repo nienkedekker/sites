@@ -2,23 +2,17 @@
 
 import { createClientForServer } from "@/utils/supabase/server";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { revalidatePath, updateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import {
   itemCreationSchema,
   extractFormData,
-  pickKeySchema,
 } from "@/utils/schemas/validation";
 import { ItemInsert, ItemUpdate } from "@/types";
 import {
   getExternalDetails,
   googleBooksPages,
 } from "@/utils/server/external-api";
-import { ITEMS_TAG, WANTED_TAG } from "@/utils/constants/app";
-import { getCurrentYear } from "@/utils/formatters/date";
-import { getCachedItems } from "@/utils/data/items";
-import { isLogged, logIndex } from "@/utils/data/recommend";
-import { isUnmatched } from "@/utils/data/external-ids";
-import { lookUp } from "@/utils/server/recommend-lookup";
+import { ITEMS_TAG } from "@/utils/constants/app";
 
 type SupabaseServer = Awaited<ReturnType<typeof createClientForServer>>;
 
@@ -96,104 +90,6 @@ export const createItemAction = async (
   } catch (error) {
     unstable_rethrow(error);
     console.error("Unexpected error in createItemAction:", error);
-    return { error: "Something went wrong. Please try again." };
-  }
-};
-
-export const startUpNextAction = async (
-  formData: FormData,
-): Promise<{ error: string | null }> => {
-  try {
-    const parsed = pickKeySchema.safeParse(Object.fromEntries(formData));
-    if (!parsed.success || parsed.data.itemtype === "Movie") {
-      return { error: "Invalid request." };
-    }
-    const { itemtype } = parsed.data;
-    const key = { itemtype, external_id: parsed.data.externalId };
-    const isBook = itemtype === "Book";
-
-    const supabase = await createClientForServer();
-    if (!(await isSignedIn(supabase))) return { error: SIGNED_OUT_ERROR };
-
-    const { data: wanted, error: readError } = await supabase
-      .from("wanted")
-      .select("title, creator, published_year")
-      .match(key)
-      .maybeSingle();
-    if (readError || !wanted) {
-      console.error("Database error reading up next item:", readError);
-      return { error: "Couldn’t find that anymore. Reload the page." };
-    }
-    const author = isBook ? wanted.creator : null;
-    if ((isBook && !author) || !wanted.published_year) {
-      return {
-        error: isBook
-          ? "That one has no author or year, so add it from the log form."
-          : "That one has no year, so add it from the log form.",
-      };
-    }
-
-    const season = isBook ? null : 1;
-    const readBefore = isLogged(
-      { ...key, title: wanted.title, creator: wanted.creator },
-      logIndex(await getCachedItems()),
-    );
-    // Taken unmatched, so it gets one more lookup now it's being logged; still
-    // nothing logs it unlinked, for the backfill script to match later
-    const externalId = isUnmatched(key.external_id)
-      ? ((
-          await lookUp([
-            {
-              itemtype,
-              title: wanted.title,
-              creator: wanted.creator ?? "",
-              year: wanted.published_year,
-              reason: "",
-              because: [],
-            },
-          ])
-        )[0].found?.external_id ?? null)
-      : key.external_id;
-    const details = externalId
-      ? await getExternalDetails(itemtype, externalId, season)
-      : null;
-    const pages = author
-      ? details?.pages || (await googleBooksPages(wanted.title, author))
-      : null;
-
-    const newItem: ItemInsert = {
-      ...details,
-      pages,
-      external_id: externalId,
-      title: wanted.title,
-      itemtype,
-      belongs_to_year: getCurrentYear(),
-      published_year: wanted.published_year,
-      redo: readBefore,
-      author,
-      season,
-      in_progress: true,
-    };
-
-    const { error } = await supabase.from("items").insert(newItem);
-    if (error) {
-      console.error("Database error starting up next item:", error);
-      return { error: "Unable to save that. Please try again." };
-    }
-    const { error: clearError } = await supabase
-      .from("wanted")
-      .delete()
-      .match(key);
-    if (clearError) {
-      console.error("Database error clearing started item:", clearError);
-    }
-
-    updateTag(ITEMS_TAG);
-    updateTag(WANTED_TAG);
-    revalidatePath("/discover");
-    return { error: null };
-  } catch (error) {
-    console.error("Unexpected error in startUpNextAction:", error);
     return { error: "Something went wrong. Please try again." };
   }
 };

@@ -1,3 +1,5 @@
+import { normalizeTitle } from "@/utils/data/patterns";
+
 // What nanami, the media server at home, reports about itself every minute:
 // its checks, what it's downloading, and the diagram's layout. The layout
 // travels with the report, so what runs at home is never described in this
@@ -117,6 +119,81 @@ export function summarize(items: Download[]) {
     return count ? [`${count} ${STATE_LABEL[state].toLowerCase()}`] : [];
   });
   return parts.length ? parts.join(", ") : "Nothing downloading";
+}
+
+export interface QueueStatus {
+  state: "waiting" | "downloading" | "arrived";
+  text: string;
+  // Not out yet, as far as nanami can tell: Radarr and Sonarr say so for
+  // movies and shows; for a book it's a guess, from nothing being found for
+  // one dated this year or later
+  notOut: boolean;
+}
+
+const KIND: Record<string, Kind> = {
+  Book: "book",
+  Movie: "movie",
+  Show: "show",
+};
+
+// A book's subtitle is dropped, since the sources disagree on it
+const same = (a: string, b: string, prefix: boolean) => {
+  const [x, y] = [a, b].map((title) => normalizeTitle(title.split(/[:(]/)[0]));
+  return x !== "" && (prefix ? y.startsWith(x) : x === y);
+};
+
+// What nanami says about something I'm waiting on: being downloaded, not
+// found yet, or arrived this past week. A show's title comes with its episodes
+export function queueStatus(
+  downloads: Downloads | undefined,
+  itemtype: string,
+  title: string,
+  year: number | null,
+  thisYear: number,
+): QueueStatus | null {
+  const kind = KIND[itemtype];
+  if (!downloads || !kind) return null;
+  const mine = (entry: { title: string; kind: Kind }) =>
+    entry.kind === kind && same(title, entry.title, kind === "show");
+
+  const active = downloads.items.filter(
+    (item) => mine(item) && isInProgress(item),
+  );
+  if (active.length) {
+    const item = active[0];
+    const progress =
+      item.state === "downloading" && item.progress !== undefined
+        ? `, ${Math.round(item.progress)}%`
+        : "";
+    return {
+      state: "downloading",
+      text: `${STATE_LABEL[item.state]}${progress}`,
+      notOut: false,
+    };
+  }
+  const waiting = downloads.items.find(
+    (item) => mine(item) && item.state === "waiting",
+  );
+  if (waiting) {
+    return {
+      state: "waiting",
+      text: waiting.detail,
+      notOut:
+        kind === "book"
+          ? (year ?? 0) >= thisYear
+          : /^Not out/i.test(waiting.detail),
+    };
+  }
+  const arrived = downloads.finished.find(mine);
+  if (arrived) {
+    const day = new Date(arrived.at).toLocaleDateString("en-GB", {
+      timeZone: "Europe/Amsterdam",
+      day: "numeric",
+      month: "short",
+    });
+    return { state: "arrived", text: `Arrived ${day}`, notOut: false };
+  }
+  return null;
 }
 
 export const COLUMNS = 6;

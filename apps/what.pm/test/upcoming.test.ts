@@ -236,6 +236,25 @@ describe("isComingSoon", () => {
     ).toBe(false);
   });
 
+  it("believes nanami when it says something isn't out yet", () => {
+    expect(
+      isComingSoon({ published_year: 2026, status: { notOut: true } }, today),
+    ).toBe(true);
+    expect(
+      isComingSoon({ published_year: 2026, status: { notOut: false } }, today),
+    ).toBe(false);
+    expect(
+      isComingSoon(
+        {
+          published_year: 2026,
+          releaseDate: "2026-10-01",
+          status: { notOut: true },
+        },
+        today,
+      ),
+    ).toBe(false);
+  });
+
   it("falls back to a year still to come, never to this year", () => {
     expect(isComingSoon({ published_year: 2027 }, today)).toBe(true);
     expect(

@@ -219,12 +219,17 @@ export const releaseDates = (books: UpcomingBook[]) =>
   new Map(books.map((book) => [titleKey(book.title), book.releaseDate]));
 
 // Not out yet: by its release date when the new releases feed has one,
-// otherwise only by a year still to come (a title with this year's year and
-// no date can't be told apart from one that's out)
+// otherwise by a year still to come, or nanami saying so (a title with this
+// year's year and nothing more can't be told apart from one that's out)
 export const isComingSoon = (
-  item: { published_year: number | null; releaseDate?: string | null },
+  item: {
+    published_year: number | null;
+    releaseDate?: string | null;
+    status?: { notOut: boolean } | null;
+  },
   today: string,
 ) =>
   item.releaseDate
     ? item.releaseDate > today
-    : (item.published_year ?? 0) > Number(today.slice(0, 4));
+    : (item.published_year ?? 0) > Number(today.slice(0, 4)) ||
+      Boolean(item.status?.notOut);
