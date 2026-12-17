@@ -53,15 +53,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     watching.current = () => data.subscription.unsubscribe();
   }, []);
 
+  // Ends the subscription, and any load still on its way to making one
+  const stop = useCallback(() => {
+    generation.current++;
+    watching.current?.();
+    watching.current = null;
+  }, []);
+
   useEffect(() => {
     if (hasSessionCookie(document.cookie)) void watch();
 
-    return () => {
-      generation.current++;
-      watching.current?.();
-      watching.current = null;
-    };
-  }, [watch]);
+    return stop;
+  }, [watch, stop]);
 
   // The browser client doesn't notice session cookies a server action set, and
   // getSession reads them without emitting an auth event
