@@ -1,5 +1,5 @@
 import { ljIcons, ljIconsArchive } from "./lj-icons";
-import { oldSiteId, oldSites } from "./old-sites";
+import { oldSites } from "./old-sites";
 import { fandoms, tumblrPosts } from "./tumblr-posts";
 
 export const archiveIntro =
@@ -8,10 +8,6 @@ export const archiveIntro =
 export interface Era {
   name: string;
   years: string;
-  start: number;
-  end: number;
-  href: string;
-  fuzzy?: boolean;
 }
 
 export interface Collection {
@@ -23,17 +19,6 @@ export interface Collection {
   description: string;
   eras: Era[];
 }
-
-const now = new Date();
-const thisYear = now.getFullYear() + now.getMonth() / 12;
-
-const yearSpan = (years: string) => {
-  const [first, last = first] = years.split("–");
-  return {
-    start: Number(first),
-    end: last === "now" ? thisYear : Number(last) + 1,
-  };
-};
 
 const firstAndLast = (eras: { years: string }[]) =>
   `${eras[0].years.split("–")[0]}–${eras.at(-1)!.years.split("–").at(-1)}`;
@@ -56,12 +41,7 @@ export const archiveCollections: Collection[] = [
     items: `${oldSites.length} sites · ${snapshots} snapshots`,
     modified: waybackTime(oldSites.at(-1)!.snapshots.at(-1)!.archive),
     description: "Every personal website, rebuilt from the Wayback Machine",
-    eras: oldSites.map(({ domain, years }) => ({
-      name: domain,
-      years,
-      ...yearSpan(years),
-      href: `/old-sites#${oldSiteId(domain)}`,
-    })),
+    eras: oldSites.map(({ domain, years }) => ({ name: domain, years })),
   },
   {
     slug: "lj-icons",
@@ -70,16 +50,7 @@ export const archiveCollections: Collection[] = [
     items: `${ljIcons.length} icons`,
     modified: waybackTime(ljIconsArchive),
     description: "LiveJournal icons",
-    eras: [
-      {
-        name: "LiveJournal icons",
-        years: "Late 2000s to early 2010s, roughly",
-        start: 2006,
-        end: 2013,
-        href: "/lj-icons",
-        fuzzy: true,
-      },
-    ],
+    eras: [{ name: "LiveJournal icons", years: "Late 2000s to early 2010s, roughly" }],
   },
   {
     slug: "tumblr",
@@ -91,15 +62,6 @@ export const archiveCollections: Collection[] = [
       .sort()
       .at(-1)!,
     description: "My Tumblr blogs",
-    eras: tumblrBlogs.map((blog) => ({
-      ...blog,
-      ...yearSpan(blog.years),
-      href: "/tumblr",
-    })),
+    eras: tumblrBlogs,
   },
 ];
-
-export const archiveStart = Math.min(
-  ...archiveCollections.flatMap(({ eras }) => eras.map(({ start }) => start))
-);
-export const archiveEnd = thisYear;

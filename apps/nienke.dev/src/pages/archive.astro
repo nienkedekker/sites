@@ -1,52 +1,8 @@
 ---
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { tooltipAlign } from "@nienke/ui/tooltip";
 import PageLayout from "../layouts/PageLayout.astro";
-import {
-  archiveCollections,
-  archiveEnd,
-  archiveIntro,
-  archiveStart,
-  type Era,
-} from "../data/archive";
-
-const LANE = 14;
-
-const x = (year: number) =>
-  ((year - archiveStart) / (archiveEnd - archiveStart)) * 100;
-
-const ticks = [
-  archiveStart,
-  ...Array.from(
-    { length: Math.floor(archiveEnd / 5) - Math.floor(archiveStart / 5) },
-    (_, i) => (Math.floor(archiveStart / 5) + i + 1) * 5
-  ),
-];
-
-const pack = (eras: Era[]) => {
-  const lanes: number[] = [];
-  return eras.map((era) => {
-    let lane = lanes.findIndex((end) => end <= era.start);
-    if (lane === -1) lane = lanes.length;
-    lanes[lane] = era.end;
-    return { ...era, lane };
-  });
-};
-
-const rows = archiveCollections.map(({ slug, eras }) => {
-  const packed = pack(eras);
-  return {
-    slug,
-    eras: packed,
-    lanes: Math.max(...packed.map(({ lane }) => lane)) + 1,
-  };
-});
-
-const align = ({ start, end }: Era) => tooltipAlign(x((start + end) / 2) / 100);
-
-const fuzzyEdges =
-  "mask-image: linear-gradient(to right, transparent, black 35%, black 65%, transparent)";
+import { archiveCollections, archiveIntro } from "../data/archive";
 
 const COLUMNS = [
   { key: "N", label: "Name" },
@@ -162,164 +118,10 @@ const entries = archiveCollections.map((collection) => ({
         {Astro.generator.replace(" v", "/")} Server at nienke.dev Port 443
       </address>
     </section>
-
-    <section aria-labelledby="timeline-heading">
-      <h2 id="timeline-heading" class="display display-section text-ink">
-        Timeline
-      </h2>
-
-      <figure class="mt-10">
-        <figcaption class="sr-only">
-          When each site, LiveJournal, and Tumblr was around
-        </figcaption>
-        <div class="space-y-10 sm:hidden">
-          {
-            rows.map(({ slug, eras }) => (
-              <div>
-                <p class="font-mono text-xs text-ink-faint">{slug}/</p>
-                <ul class="mt-3 divide-y divide-line border-y border-line">
-                  {eras.map((era) => (
-                    <li>
-                      <a href={era.href} class="group block py-3">
-                        <span class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
-                          <span class="text-sm text-ink underline decoration-line-strong underline-offset-4 transition-colors group-hover:decoration-ink [overflow-wrap:anywhere]">
-                            {era.name}
-                          </span>
-                          <span class="font-mono text-2xs text-ink-faint">
-                            {era.years}
-                          </span>
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          class="relative mt-2.5 block h-1.5"
-                        >
-                          {ticks.map((year) => (
-                            <span
-                              class="absolute -inset-y-1 w-px bg-line"
-                              style={`left: ${x(year)}%`}
-                            />
-                          ))}
-                          <span
-                            class="absolute inset-y-0 bg-ink-soft transition-colors group-hover:bg-ink"
-                            style={`left: ${x(era.start)}%; width: ${x(era.end) - x(era.start)}%; ${era.fuzzy ? fuzzyEdges : ""}`}
-                          />
-                        </span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))
-          }
-          <div aria-hidden="true" class="relative h-4">
-            {
-              ticks.map((year) => (
-                <span
-                  class:list={[
-                    "axis-label absolute",
-                    year > archiveEnd - 3 && "-translate-x-full",
-                  ]}
-                  style={`left: ${x(year)}%`}
-                >
-                  {year}
-                </span>
-              ))
-            }
-          </div>
-        </div>
-
-        <div class="hidden space-y-6 sm:block">
-          {
-            rows.map(({ slug, eras, lanes }) => (
-              <div class="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center">
-                <p class="font-mono text-xs text-ink-faint">{slug}/</p>
-                <ul class="relative" style={`height: ${lanes * LANE}px`}>
-                  {ticks.map((year) => (
-                    <li
-                      aria-hidden="true"
-                      class="absolute -inset-y-1.5 w-px bg-line"
-                      style={`left: ${x(year)}%`}
-                    />
-                  ))}
-                  {eras.map((era) => (
-                    <li>
-                      <a
-                        href={era.href}
-                        data-era
-                        class="group absolute flex h-3 items-center outline-offset-2"
-                        style={`left: ${x(era.start)}%; width: calc(${x(era.end) - x(era.start)}% - 2px); top: ${era.lane * LANE}px`}
-                      >
-                        <span
-                          class="h-1.5 w-full bg-ink-soft transition-colors group-hover:bg-ink group-focus:bg-ink"
-                          style={era.fuzzy && fuzzyEdges}
-                        />
-                        <span class="sr-only">
-                          {era.name}, {era.years}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          class:list={["tooltip tooltip-wide", align(era)]}
-                        >
-                          <span class="block font-medium [overflow-wrap:anywhere]">
-                            {era.name}
-                          </span>
-                          <span class="mt-1 block text-ink-soft">
-                            {era.years}
-                          </span>
-                        </span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))
-          }
-          <div
-            aria-hidden="true"
-            class="grid grid-cols-1 gap-x-6 sm:grid-cols-[7rem_minmax(0,1fr)]"
-          >
-            <div class="relative h-4 sm:col-start-2">
-              {
-                ticks.map((year) => (
-                  <span
-                    class:list={[
-                      "axis-label absolute",
-                      year > archiveEnd - 3 && "-translate-x-full",
-                    ]}
-                    style={`left: ${x(year)}%`}
-                  >
-                    {year}
-                  </span>
-                ))
-              }
-            </div>
-          </div>
-        </div>
-      </figure>
-    </section>
   </div>
 </PageLayout>
 
 <script>
-  let armed: HTMLAnchorElement | null = null;
-
-  function setupEras() {
-    document
-      .querySelectorAll<HTMLAnchorElement>("[data-era]:not([data-bound])")
-      .forEach((era) => {
-        era.dataset.bound = "true";
-        era.addEventListener("click", (event) => {
-          if (!matchMedia("(hover: none)").matches || armed === era) return;
-          event.preventDefault();
-          armed = era;
-          era.focus();
-        });
-        era.addEventListener("blur", () => {
-          if (armed === era) armed = null;
-        });
-      });
-  }
-
   function sortIndex() {
     const list = document.querySelector("[data-index]");
     if (!list) return;
@@ -352,8 +154,5 @@ const entries = archiveCollections.map((collection) => ({
       });
   }
 
-  document.addEventListener("astro:page-load", () => {
-    setupEras();
-    sortIndex();
-  });
+  document.addEventListener("astro:page-load", sortIndex);
 </script>
