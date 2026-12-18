@@ -12,7 +12,13 @@ import {
 export { PROFILE_URL, WEEK, WEEKS, type ListeningStats, type Track };
 
 const API = "https://ws.audioscrobbler.com/2.0/";
-const KEY = "54f8f15133336606e882fdf20148d123";
+
+// The key's owner needs Last.fm Pro: since 1 December 2026 every method but scrobbling asks for it
+function apiKey() {
+  const key = import.meta.env?.LASTFM_API_KEY || process.env.LASTFM_API_KEY;
+  if (!key) throw new Error("LASTFM_API_KEY is not set");
+  return key;
+}
 
 interface UserInfo {
   user: { playcount: string; registered: { unixtime?: string; "#text"?: number } };
@@ -31,7 +37,7 @@ async function lastfm<T>(
   params: Record<string, string | number>,
   signal?: AbortSignal
 ): Promise<T> {
-  const query = new URLSearchParams({ method, user: USER, api_key: KEY, format: "json" });
+  const query = new URLSearchParams({ method, user: USER, api_key: apiKey(), format: "json" });
   for (const [key, value] of Object.entries(params)) query.set(key, String(value));
 
   const res = await fetch(`${API}?${query}`, { signal });

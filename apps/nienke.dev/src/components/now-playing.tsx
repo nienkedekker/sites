@@ -99,7 +99,7 @@ export default function NowPlaying({ initial }: { initial?: Track | null }) {
             <span className="mt-0.5 block truncate text-sm text-ink-soft">{artist}</span>
           </a>
         ) : (
-          <p className="text-sm text-ink-faint">Silence, for now.</p>
+          <p className="text-sm text-ink-faint">Nothing…</p>
         )}
       </div>
     </div>
