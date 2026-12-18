@@ -11,7 +11,9 @@
 }
 
 @theme inline {
-  --font-pc: "IBM PS/55", "Geist Mono", ui-monospace, monospace;
+  --font-pc:
+    "IBM PS/55", var(--font-geist-mono-family, "Geist Mono"), ui-monospace,
+    monospace;
   --font-jp: "Kosugi", sans-serif;
 }
 

@@ -46,3 +46,10 @@ await sharp(out, { raw: { width, height, channels: 4 } })
   .png({ palette: true, colours: 2 })
   .toFile(OUTPUT);
 process.stdout.write(`Wrote ${OUTPUT} (${width}×${height})\n`);
+
+// The colour photo fades in on hover, in the same 4:5 box the dither fills, so it's
+// cropped to that box here instead of shipping the 875 KB original and cropping in CSS
+const COLOUR = sharp(SOURCE).resize({ width: 800, height: 1000, fit: "cover" });
+await COLOUR.clone().avif({ quality: 55, effort: 6 }).toFile("public/nienke-colour.avif");
+await COLOUR.clone().webp({ quality: 78 }).toFile("public/nienke-colour.webp");
+process.stdout.write("Wrote public/nienke-colour.avif and .webp (800×1000)\n");

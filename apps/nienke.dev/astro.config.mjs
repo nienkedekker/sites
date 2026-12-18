@@ -1,4 +1,4 @@
-import { defineConfig, envField } from "astro/config";
+import { defineConfig, envField, fontProviders } from "astro/config";
 import react from "@astrojs/react";
 import vercel from "@astrojs/vercel";
 import tailwindcss from "@tailwindcss/vite";
@@ -28,6 +28,41 @@ export default defineConfig({
     prefetchAll: true,
     defaultStrategy: "viewport",
   },
+  fonts: [
+    {
+      provider: fontProviders.google(),
+      name: "Inter",
+      cssVariable: "--font-inter-family",
+      weights: ["400 700"],
+      styles: ["normal"],
+      fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"],
+      options: { experimental: { variableAxis: { opsz: [["14", "32"]] } } },
+    },
+    {
+      provider: fontProviders.google(),
+      name: "Geist",
+      cssVariable: "--font-geist-family",
+      weights: [500],
+      styles: ["normal"],
+      fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"],
+    },
+    {
+      provider: fontProviders.google(),
+      name: "Geist Mono",
+      cssVariable: "--font-geist-mono-family",
+      weights: [400, 500],
+      styles: ["normal"],
+      fallbacks: ["ui-monospace", "monospace"],
+    },
+    {
+      provider: fontProviders.google(),
+      name: "Instrument Serif",
+      cssVariable: "--font-instrument-serif-family",
+      weights: [400],
+      styles: ["normal", "italic"],
+      fallbacks: ["serif"],
+    },
+  ],
   integrations: [react(), markdownNegotiation()],
   vite: {
     plugins: [tailwindcss()],

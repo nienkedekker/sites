@@ -83,15 +83,18 @@ const sectionHeading = "display display-section text-ink";
         width="320"
         height="548"
       />
-      <img
-        src="/nienke.jpg"
-        alt=""
-        class="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-data-[on]:opacity-100"
-        width="934"
-        height="1600"
-        loading="lazy"
-        decoding="async"
-      />
+      <picture>
+        <source srcset="/nienke-colour.avif" type="image/avif" />
+        <img
+          src="/nienke-colour.webp"
+          alt=""
+          class="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-data-[on]:opacity-100"
+          width="800"
+          height="1000"
+          decoding="async"
+          fetchpriority="low"
+        />
+      </picture>
       <figcaption class="tag absolute bottom-4 left-4 bg-paper">
         <MapPin class="size-3.5" /> Hydra, Greece
       </figcaption>
@@ -131,7 +134,7 @@ const sectionHeading = "display display-section text-ink";
 
       <div class="contents lg:flex lg:flex-col lg:gap-3">
         <article data-reveal style="--delay: 60ms" class="panel">
-          <NowPlaying client:load initial={track} />
+          <NowPlaying client:visible initial={track} />
         </article>
 
         <article

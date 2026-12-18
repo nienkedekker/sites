@@ -1,0 +1,33 @@
+<div data-visitor-count class="font-mono text-xs text-ink-soft">Loading...</div>
+
+<script>
+  async function showVisitorCount() {
+    const slot = document.querySelector<HTMLElement>("[data-visitor-count]");
+    if (!slot) return;
+
+    const hasVisited = sessionStorage.getItem("counted");
+    let count = 0;
+    try {
+      const res = await fetch(
+        "/api/visitor-count",
+        hasVisited ? undefined : { method: "POST" }
+      );
+      if (!res.ok) throw new Error(`Visitor count route responded ${res.status}`);
+      count = ((await res.json()) as { count: number }).count;
+      if (!hasVisited) sessionStorage.setItem("counted", "true");
+    } catch {
+      // The footer works fine with a zero
+    }
+
+    const label = document.createElement("span");
+    label.textContent = "You are visitor";
+    const number = document.createElement("span");
+    number.className =
+      "bg-black px-2 py-0.5 font-mono tracking-widest text-green-400";
+    number.textContent = `#${count.toString().padStart(6, "0")}`;
+    slot.className = "flex items-center gap-2 text-xs text-ink-soft";
+    slot.replaceChildren(label, number);
+  }
+
+  document.addEventListener("astro:page-load", showVisitorCount);
+</script>
