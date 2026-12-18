@@ -5,6 +5,7 @@ import ArchiveFooter from "../components/archive-footer.astro";
 import PageLayout from "../layouts/PageLayout.astro";
 import { oldSiteId, oldSites, oldSitesIntro } from "../data/old-sites";
 import { snippetTheme } from "../lib/snippet-theme";
+import { oldSiteWeb } from "../lib/web-images";
 
 const snapshotId = (domain: string, date: string) =>
   `${oldSiteId(domain)}-${date}`;
@@ -80,15 +81,21 @@ const snapshotDate = (date: string) =>
                       target="_blank"
                       class="scrollbar-visible block max-h-[36rem] overflow-y-auto framed"
                     >
-                      <img
-                        src={image.src}
-                        alt={image.alt}
-                        width={image.width}
-                        height={image.height}
-                        loading="lazy"
-                        decoding="async"
-                        class="block h-auto max-w-full"
-                      />
+                      <picture>
+                        <source
+                          srcset={oldSiteWeb(image.src)}
+                          type="image/avif"
+                        />
+                        <img
+                          src={image.src}
+                          alt={image.alt}
+                          width={image.width}
+                          height={image.height}
+                          loading="lazy"
+                          decoding="async"
+                          class="block h-auto max-w-full"
+                        />
+                      </picture>
                     </a>
                     {image.caption && (
                       <figcaption class="mt-4 max-w-xl font-mono text-xs leading-[1.6] text-ink-faint">

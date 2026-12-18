@@ -165,3 +165,17 @@ test("llms.txt has when-to-use guidance and links to files that exist", () => {
   assert.ok(links.length >= pages.length);
   for (const href of links) assert.ok(exists(sitePath(href).slice(1)), href);
 });
+
+test("the archive pages point at web images that exist, from scripts/web-images.mjs", () => {
+  for (const [page, count] of [
+    ["tumblr", 88],
+    ["old-sites", 49],
+  ] as const) {
+    const refs = new Set(
+      read(`${page}/index.html`).match(/\/(?:tumblr|old-sites)\/web\/[^"?\s]+/g)
+    );
+    assert.ok(refs.size >= count, `${page} should use at least ${count} web images`);
+    for (const ref of refs)
+      assert.ok(exists(ref.slice(1)), `${ref} is missing, run scripts/web-images.mjs`);
+  }
+});
