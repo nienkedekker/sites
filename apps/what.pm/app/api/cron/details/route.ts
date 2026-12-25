@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { ITEMS_TAG, WANTED_TAG } from "@/utils/constants/app";
+import { carryOverInProgress } from "@/utils/server/carry-over";
 import { fillMissingDetails } from "@/utils/server/fill-details";
 import { createAdminClient } from "@/utils/supabase/admin";
 
@@ -26,6 +27,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ skipped: "no secret key" });
     }
 
+    // First, and refreshed straight away, so a failed lookup can't hold it up
+    const carriedOver = await carryOverInProgress(supabase);
+    if (carriedOver.length) {
+      revalidateTag(ITEMS_TAG, "max");
+      console.log("Cron carried over:", JSON.stringify(carriedOver));
+    }
+
     const summary = await fillMissingDetails(supabase, {
       limit: LIMIT,
       deadline: started + BUDGET_MS,
@@ -36,7 +44,7 @@ export async function GET(request: NextRequest) {
     if (summary.relinked.length) revalidateTag(WANTED_TAG, "max");
 
     console.log("Cron details:", JSON.stringify(summary));
-    return NextResponse.json({ success: true, ...summary });
+    return NextResponse.json({ success: true, carriedOver, ...summary });
   } catch (error) {
     unstable_rethrow(error);
     console.error("Cron details error:", error);
