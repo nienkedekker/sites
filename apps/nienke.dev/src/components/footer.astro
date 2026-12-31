@@ -2,6 +2,7 @@
 import SiteFooter from "@nienke/ui/site-footer";
 import VisitorCount from "./visitor-count.astro";
 import { profile } from "../data/profile";
+import { currentYear } from "../lib/current-year";
 
 const siteLinks = [
   { href: "/now", label: "Now" },
@@ -27,7 +28,7 @@ const navs = [
     slot="top"
     class="flex flex-wrap items-center justify-between gap-x-8 gap-y-2"
   >
-    <p>© {new Date().getFullYear()} {profile.name}</p>
+    <p>© <span data-year>{currentYear()}</span> {profile.name}</p>
     <VisitorCount />
   </div>
 
@@ -65,6 +66,14 @@ const navs = [
 </SiteFooter>
 
 <script>
+  import { currentYear } from "../lib/current-year";
+
+  // The page keeps the year it was built in
+  function updateYear() {
+    const year = document.querySelector("[data-year]");
+    if (year) year.textContent = currentYear();
+  }
+
   function setupBookmarkButton() {
     document.getElementById("bookmark-btn")?.addEventListener("click", () => {
       const isMac = navigator.platform.toUpperCase().indexOf("MAC") >= 0;
@@ -75,5 +84,6 @@ const navs = [
     });
   }
 
+  document.addEventListener("astro:page-load", updateYear);
   document.addEventListener("astro:page-load", setupBookmarkButton);
 </script>
