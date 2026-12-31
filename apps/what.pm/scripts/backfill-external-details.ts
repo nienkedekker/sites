@@ -5,6 +5,8 @@
 //   op run --env-file=.env.op -- npx tsx scripts/backfill-external-details.ts --only "Kafka|Runaways"
 //   op run --env-file=.env.op -- npx tsx scripts/backfill-external-details.ts \
 //     --report matches.tsv --sql backfill.sql
+// The site keeps its pages until the log changes through the app, so refresh
+// them after running the SQL: vercel cache invalidate --tag items
 // --refresh skips matching and re-checks items that are already matched but
 // still have no page count or runtime, like a season the source added later.
 // Books without pages also try Google Books, matched or not:

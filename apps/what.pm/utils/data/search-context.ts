@@ -21,7 +21,7 @@ export { splitNames };
 
 export async function getSearchContext(): Promise<SearchContext> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("weeks");
   cacheTag(ITEMS_TAG);
   const rows: {
     author: string | null;

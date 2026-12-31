@@ -15,8 +15,32 @@ export async function proxy(request: NextRequest) {
   return await updateSession(request);
 }
 
+// Every run costs CPU time, so it only runs where it has something to do: on
+// the protected pages, for a session cookie to keep fresh, and for a request
+// that names Markdown. Next reads this at build time, so it has to be literal;
+// test/proxy-matcher.test.ts keeps it in step with the protected paths
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/v1|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/create/:path*",
+    "/settings/:path*",
+    "/up-next/:path*",
+    "/nanami/:path*",
+    "/discover/:path*",
+    {
+      source:
+        "/((?!_next/static|_next/image|favicon.ico|api/v1|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+      has: [
+        {
+          type: "header",
+          key: "cookie",
+          value: ".*sb-[^=;]+-auth-token(?:\\.\\d+)?=.*",
+        },
+      ],
+    },
+    {
+      source:
+        "/((?!_next/static|_next/image|favicon.ico|api/v1|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+      has: [{ type: "header", key: "accept", value: ".*text/markdown.*" }],
+    },
   ],
 };

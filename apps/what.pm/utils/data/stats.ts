@@ -80,7 +80,10 @@ const TYPE_ORDER: Record<ItemType, number> = { Book: 0, Movie: 1, Show: 2 };
 const byLogDate = (a: TypedItem, b: TypedItem) =>
   (a.created_at ?? "").localeCompare(b.created_at ?? "");
 
-export function computeStats(items: TypedItem[]): StatsData {
+export function computeStats(
+  items: TypedItem[],
+  currentYear: number,
+): StatsData {
   const byYear = new Map<number, TypedItem[]>();
   for (const item of items) {
     const list = byYear.get(item.belongs_to_year) ?? [];
@@ -236,18 +239,17 @@ export function computeStats(items: TypedItem[]): StatsData {
     monthRows,
     mostReread,
     pace: paceYears(byYear, monthlyYears),
-    rhythms: rereadRhythms(
-      items,
-      new Date().getFullYear(),
-      HIDDEN_PEOPLE,
-    ).slice(0, RHYTHM_COUNT),
+    rhythms: rereadRhythms(items, currentYear, HIDDEN_PEOPLE).slice(
+      0,
+      RHYTHM_COUNT,
+    ),
     adaptations: findAdaptations(items),
   };
 }
 
-export async function getStatsData(): Promise<StatsData> {
+export async function getStatsData(currentYear: number): Promise<StatsData> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("weeks");
   cacheTag(ITEMS_TAG);
-  return computeStats((await getAllItems()).filter(isCounted));
+  return computeStats((await getAllItems()).filter(isCounted), currentYear);
 }

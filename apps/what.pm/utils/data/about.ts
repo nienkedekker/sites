@@ -25,7 +25,7 @@ const countOf = async (itemtype?: string) => {
 
 export async function getLogFacts(): Promise<LogFacts> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("weeks");
   cacheTag(ITEMS_TAG);
   const [total, books, movies, shows, years, first] = await Promise.all([
     countOf(),

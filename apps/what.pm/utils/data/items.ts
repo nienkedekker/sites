@@ -18,9 +18,12 @@ export async function getAllItems(): Promise<TypedItem[]> {
     .filter((item): item is TypedItem => item !== null);
 }
 
+// The log only changes through the app and the details job, and both refresh
+// ITEMS_TAG, so these last until then. After changing rows by hand, run
+// `vercel cache invalidate --tag items`
 export async function getCachedItems() {
-  "use cache: remote";
-  cacheLife("hours");
+  "use cache";
+  cacheLife("weeks");
   cacheTag(ITEMS_TAG);
   return getAllItems();
 }
@@ -28,7 +31,7 @@ export async function getCachedItems() {
 // Failures throw inside the cache so they're never stored
 async function fetchItemsForYear(year: number) {
   "use cache";
-  cacheLife("hours");
+  cacheLife("weeks");
   cacheTag(ITEMS_TAG);
   const { data, error } = await supabasePublic
     .from("items")
@@ -69,7 +72,7 @@ export async function getItemsForYear(
 
 export async function getDistinctYears() {
   "use cache";
-  cacheLife("hours");
+  cacheLife("weeks");
   cacheTag(ITEMS_TAG);
   const { data, error } = await supabasePublic
     .from("distinct_years")
@@ -98,7 +101,7 @@ export async function isLoggedYear(year: number) {
 
 async function fetchRecentItems(limit: number) {
   "use cache";
-  cacheLife("hours");
+  cacheLife("weeks");
   cacheTag(ITEMS_TAG);
   const { data, error } = await supabasePublic
     .from("items")

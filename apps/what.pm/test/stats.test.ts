@@ -11,10 +11,10 @@ const { computeStats } = await import("@/utils/data/stats");
 
 describe("computeStats", () => {
   it("lists every year from the first to the last, gaps included", () => {
-    const { years } = computeStats([
-      book({ belongs_to_year: 2020 }),
-      book({ belongs_to_year: 2022 }),
-    ]);
+    const { years } = computeStats(
+      [book({ belongs_to_year: 2020 }), book({ belongs_to_year: 2022 })],
+      2026,
+    );
 
     expect(years.map((y) => [y.year, y.entries.length])).toEqual([
       [2020, 1],
@@ -24,12 +24,15 @@ describe("computeStats", () => {
   });
 
   it("orders a year's entries books, movies, shows, then by log date", () => {
-    const { years } = computeStats([
-      show({ title: "Show", created_at: "2026-01-01T00:00:00Z" }),
-      book({ title: "Later book", created_at: "2026-05-01T00:00:00Z" }),
-      movie({ title: "Movie", created_at: "2026-01-01T00:00:00Z" }),
-      book({ title: "Earlier book", created_at: "2026-02-01T00:00:00Z" }),
-    ]);
+    const { years } = computeStats(
+      [
+        show({ title: "Show", created_at: "2026-01-01T00:00:00Z" }),
+        book({ title: "Later book", created_at: "2026-05-01T00:00:00Z" }),
+        movie({ title: "Movie", created_at: "2026-01-01T00:00:00Z" }),
+        book({ title: "Earlier book", created_at: "2026-02-01T00:00:00Z" }),
+      ],
+      2026,
+    );
 
     expect(years[0].entries.map((entry) => entry.title)).toEqual([
       "Earlier book",
@@ -40,12 +43,15 @@ describe("computeStats", () => {
   });
 
   it("counts co-authors and co-directors separately", () => {
-    const { authors, directors } = computeStats([
-      movie({ director: "Joel Coen, Ethan Coen" }),
-      movie({ director: "Joel Coen" }),
-      book({ author: "Neil Gaiman & Terry Pratchett" }),
-      book({ author: "Greer Hendricks and Sarah Pekkanen" }),
-    ]);
+    const { authors, directors } = computeStats(
+      [
+        movie({ director: "Joel Coen, Ethan Coen" }),
+        movie({ director: "Joel Coen" }),
+        book({ author: "Neil Gaiman & Terry Pratchett" }),
+        book({ author: "Greer Hendricks and Sarah Pekkanen" }),
+      ],
+      2026,
+    );
 
     expect(directors).toContainEqual({
       name: "Joel Coen",
@@ -70,11 +76,14 @@ describe("computeStats", () => {
   });
 
   it("lists someone who writes and directs in both, with separate counts", () => {
-    const { authors, directors } = computeStats([
-      book({ author: "Alex Garland" }),
-      movie({ director: "Alex Garland" }),
-      movie({ director: "Alex Garland" }),
-    ]);
+    const { authors, directors } = computeStats(
+      [
+        book({ author: "Alex Garland" }),
+        movie({ director: "Alex Garland" }),
+        movie({ director: "Alex Garland" }),
+      ],
+      2026,
+    );
 
     expect(authors).toEqual([{ name: "Alex Garland", count: 1, type: "Book" }]);
     expect(directors).toEqual([
@@ -83,11 +92,22 @@ describe("computeStats", () => {
   });
 
   it("keeps Christopher Nolan out of the top lists", () => {
-    const { directors, mostReread } = computeStats([
-      movie({ title: "Inception", director: "Christopher Nolan", redo: true }),
-      movie({ title: "Inception", director: "Christopher Nolan", redo: true }),
-      movie({ title: "Inception", director: "Christopher Nolan" }),
-    ]);
+    const { directors, mostReread } = computeStats(
+      [
+        movie({
+          title: "Inception",
+          director: "Christopher Nolan",
+          redo: true,
+        }),
+        movie({
+          title: "Inception",
+          director: "Christopher Nolan",
+          redo: true,
+        }),
+        movie({ title: "Inception", director: "Christopher Nolan" }),
+      ],
+      2026,
+    );
 
     expect(directors.map((person) => person.name)).not.toContain(
       "Christopher Nolan",
@@ -101,7 +121,7 @@ describe("computeStats", () => {
     );
     items.push(book({ author: "Author Z" }), book({ author: "Author Z" }));
 
-    const { authors, directors } = computeStats(items);
+    const { authors, directors } = computeStats(items, 2026);
 
     expect(authors).toHaveLength(10);
     expect(authors[0]).toMatchObject({ name: "Author Z", count: 2 });
@@ -110,15 +130,18 @@ describe("computeStats", () => {
   });
 
   it("groups rereads by title and counts the most-seen season", () => {
-    const { mostReread } = computeStats([
-      book({ title: "Nona the Ninth" }),
-      book({ title: "nona the ninth ", redo: true }),
-      book({ title: "Nona the Ninth", redo: true }),
-      show({ title: "The Leftovers", season: 1 }),
-      show({ title: "The Leftovers", season: 1, redo: true }),
-      show({ title: "The Leftovers", season: 2 }),
-      book({ title: "Read once" }),
-    ]);
+    const { mostReread } = computeStats(
+      [
+        book({ title: "Nona the Ninth" }),
+        book({ title: "nona the ninth ", redo: true }),
+        book({ title: "Nona the Ninth", redo: true }),
+        show({ title: "The Leftovers", season: 1 }),
+        show({ title: "The Leftovers", season: 1, redo: true }),
+        show({ title: "The Leftovers", season: 2 }),
+        book({ title: "Read once" }),
+      ],
+      2026,
+    );
 
     expect(mostReread).toEqual([
       { title: "Nona the Ninth", type: "Book", times: 3 },
@@ -127,13 +150,16 @@ describe("computeStats", () => {
   });
 
   it("counts each logged movie and season once per genre", () => {
-    const { genres } = computeStats([
-      movie({ genres: ["Drama", "Science Fiction", "Adventure"] }),
-      movie({ genres: ["Drama", "Action", "Adventure"] }),
-      show({ season: 1, genres: ["Drama", "Science Fiction", "Fantasy"] }),
-      show({ season: 2, genres: ["Drama", "Science Fiction", "Fantasy"] }),
-      book({ genres: ["Fantasy"] }),
-    ]);
+    const { genres } = computeStats(
+      [
+        movie({ genres: ["Drama", "Science Fiction", "Adventure"] }),
+        movie({ genres: ["Drama", "Action", "Adventure"] }),
+        show({ season: 1, genres: ["Drama", "Science Fiction", "Fantasy"] }),
+        show({ season: 2, genres: ["Drama", "Science Fiction", "Fantasy"] }),
+        book({ genres: ["Fantasy"] }),
+      ],
+      2026,
+    );
 
     expect(genres.books).toEqual([{ name: "Fantasy", count: 1 }]);
     expect(genres.screen).toEqual([
@@ -144,19 +170,22 @@ describe("computeStats", () => {
   });
 
   it("breaks a book genre down by main subgenre, with tags apart", () => {
-    const { genres } = computeStats([
-      book({ genres: ["Literary Fiction"], subgenres: ["Satire"] }),
-      book({
-        genres: ["Literary Fiction"],
-        subgenres: ["Psychological Fiction", "Satire", "Queer Fiction"],
-      }),
-      book({
-        genres: ["Literary Fiction"],
-        subgenres: ["Psychological Fiction"],
-      }),
-      book({ genres: ["Literary Fiction"] }),
-      book({ genres: ["Fantasy"] }),
-    ]);
+    const { genres } = computeStats(
+      [
+        book({ genres: ["Literary Fiction"], subgenres: ["Satire"] }),
+        book({
+          genres: ["Literary Fiction"],
+          subgenres: ["Psychological Fiction", "Satire", "Queer Fiction"],
+        }),
+        book({
+          genres: ["Literary Fiction"],
+          subgenres: ["Psychological Fiction"],
+        }),
+        book({ genres: ["Literary Fiction"] }),
+        book({ genres: ["Fantasy"] }),
+      ],
+      2026,
+    );
 
     expect(genres.books).toEqual([
       {
@@ -174,10 +203,13 @@ describe("computeStats", () => {
   });
 
   it("only charts months for years logged as they happened", () => {
-    const { monthRows } = computeStats([
-      book({ belongs_to_year: 2019, created_at: "2024-01-01T00:00:00Z" }),
-      book({ belongs_to_year: 2026, created_at: "2026-04-10T00:00:00Z" }),
-    ]);
+    const { monthRows } = computeStats(
+      [
+        book({ belongs_to_year: 2019, created_at: "2024-01-01T00:00:00Z" }),
+        book({ belongs_to_year: 2026, created_at: "2026-04-10T00:00:00Z" }),
+      ],
+      2026,
+    );
 
     expect(monthRows.map((row) => row.year)).toEqual([2026]);
     expect(monthRows[0].months[3]).toMatchObject({

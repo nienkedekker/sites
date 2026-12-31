@@ -14,8 +14,7 @@ import {
   TimeSpent,
 } from "@/components/features/lists/time-spent";
 import { timeSpent } from "@/utils/data/patterns";
-import { renderTime } from "@/utils/server/clock";
-import { localDate } from "@/utils/formatters/date";
+import { renderTime, thisYear } from "@/utils/server/clock";
 
 export default async function ItemsList({ year }: { year: number }) {
   const itemsResult = await getItemsForYear(year);
@@ -24,8 +23,11 @@ export default async function ItemsList({ year }: { year: number }) {
 
   const validatedItems = itemsResult.data;
   const counted = validatedItems.filter(isCounted);
-  const now = new Date(await renderTime());
-  const isCurrentYear = year === localDate(now).year;
+  const isCurrentYear = year === (await thisYear());
+  // A year that's over needs no clock, so its page isn't refreshed for one
+  const now = isCurrentYear
+    ? new Date(await renderTime())
+    : new Date(Date.UTC(year + 1, 0, 1));
   const summary = summarizeYear(counted, year);
   const byMonth = hasMonthlyData(counted, year);
   const spent = timeSpent(counted);

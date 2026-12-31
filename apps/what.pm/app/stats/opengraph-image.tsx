@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { getStatsData } from "@/utils/data/stats";
+import { thisYear } from "@/utils/server/clock";
 import {
   COLORS,
   Headline,
@@ -20,7 +21,7 @@ const CHART_HEIGHT = 220;
 const GAP = 4;
 
 export default async function Image() {
-  const { years } = await getStatsData();
+  const { years } = await getStatsData(await thisYear());
   const totals = countTypes(
     years.flatMap(({ entries }) =>
       entries.map(({ type }) => ({ itemtype: type })),

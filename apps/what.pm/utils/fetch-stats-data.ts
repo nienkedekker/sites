@@ -9,7 +9,7 @@ type CumulativeRow =
 // Failures throw inside the cache so they're never stored
 export async function fetchCumulativeCounts() {
   "use cache";
-  cacheLife("hours");
+  cacheLife("weeks");
   cacheTag(ITEMS_TAG);
   const { data, error } = await supabasePublic.rpc(
     "get_cumulative_item_counts",

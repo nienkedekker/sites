@@ -14,12 +14,12 @@ import { Adaptations } from "@/components/features/stats/adaptations";
 import { StatsPageSkeleton } from "@/components/features/skeletons/stats-skeleton";
 import PageHeader from "@nienke/ui/page-header";
 import { CHART_CONFIG } from "@/utils/constants/app";
-import { renderTime } from "@/utils/server/clock";
+import { renderTime, thisYear } from "@/utils/server/clock";
 
 async function StatsContent() {
   // Thrown, not shown, so ISR keeps the last good page instead of the error
   const [stats, cumulative, time] = await Promise.all([
-    getStatsData(),
+    getStatsData(await thisYear()),
     fetchCumulativeCounts(),
     renderTime(),
   ]);
