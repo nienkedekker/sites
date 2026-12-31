@@ -46,10 +46,6 @@ vi.mock("@/utils/supabase/server", () => ({
   }),
 }));
 
-vi.mock("@/utils/data/items", () => ({
-  getCachedItems: async () => db.logged,
-}));
-
 vi.mock("@/utils/server/external-api", () => ({
   getExternalDetails,
   googleBooksPages,

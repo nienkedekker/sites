@@ -12,11 +12,6 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "books.google.com" },
     ],
   },
-  // Share images read their fonts with readFile, which tracing misses for
-  // opengraph-image routes
-  outputFileTracingIncludes: {
-    "/**/opengraph-image": ["./assets/fonts/*.ttf"],
-  },
   async redirects() {
     return [
       { source: "/recs", destination: "/discover", permanent: true },
@@ -32,6 +27,7 @@ const nextConfig: NextConfig = {
         destination: "/discover#to-read",
         permanent: false,
       },
+      { source: "/genres/:path*", destination: "/stats", permanent: true },
     ];
   },
   async headers() {

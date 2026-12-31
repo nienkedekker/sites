@@ -21,13 +21,7 @@ export async function getAllItems(): Promise<TypedItem[]> {
 // The log only changes through the app and the details job, and both refresh
 // ITEMS_TAG, so these last until then. After changing rows by hand, run
 // `vercel cache invalidate --tag items`
-export async function getCachedItems() {
-  "use cache";
-  cacheLife("weeks");
-  cacheTag(ITEMS_TAG);
-  return getAllItems();
-}
-
+//
 // Failures throw inside the cache so they're never stored
 async function fetchItemsForYear(year: number) {
   "use cache";

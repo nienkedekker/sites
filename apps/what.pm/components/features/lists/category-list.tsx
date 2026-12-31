@@ -7,14 +7,9 @@ import { LogEntry } from "@/components/features/lists/log-entry";
 interface CategoryListProps {
   categoryTitle: string;
   items: Item[];
-  showYearLink?: boolean;
 }
 
-export function CategoryList({
-  categoryTitle,
-  items,
-  showYearLink = false,
-}: CategoryListProps) {
+export function CategoryList({ categoryTitle, items }: CategoryListProps) {
   const headingId = `${categoryTitle.toLowerCase().replace(/\s+/g, "-")}-heading`;
   const named = items[0]?.itemtype || categoryTitle.slice(0, -1);
   const itemType: ItemType = named in SWATCH ? (named as ItemType) : "Book";
@@ -32,12 +27,7 @@ export function CategoryList({
         <ol>
           {items.map((item, index) => (
             <li key={item.id} id={`item-${item.id}`}>
-              <LogEntry
-                item={item}
-                number={index + 1}
-                showYear={showYearLink}
-                canDelete
-              />
+              <LogEntry item={item} number={index + 1} canDelete />
             </li>
           ))}
         </ol>

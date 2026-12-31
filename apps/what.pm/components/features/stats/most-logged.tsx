@@ -15,27 +15,20 @@ const searchHref = (name: string): Route =>
 function PartList({
   label,
   parts,
-  href,
   className = "",
 }: {
   label: string;
   parts: Part[];
-  href: (part: string) => Route;
   className?: string;
 }) {
   return (
     <ul aria-label={label} className={`space-y-1 ${className}`}>
       {parts.map((part) => (
         <li key={part.name}>
-          <Link
-            href={href(part.name)}
-            className="flex items-baseline justify-between gap-3 text-xs text-ink-soft hover:text-ink"
-          >
-            <span className="truncate underline decoration-transparent underline-offset-4 transition-colors hover:decoration-ink">
-              {part.name}
-            </span>
+          <span className="flex items-baseline justify-between gap-3 text-xs text-ink-soft">
+            <span className="truncate">{part.name}</span>
             <span className="font-mono tabular-nums">{part.count}</span>
-          </Link>
+          </span>
         </li>
       ))}
     </ul>
@@ -53,7 +46,7 @@ interface MostLoggedProps {
     parts?: Part[];
     tags?: Part[];
   }[];
-  href?: (name: string, part?: string) => Route;
+  linked?: boolean;
 }
 
 export function MostLogged({
@@ -61,7 +54,7 @@ export function MostLogged({
   title,
   note,
   people,
-  href = searchHref,
+  linked = true,
 }: MostLoggedProps) {
   const most = Math.max(1, ...people.map((person) => person.count));
   const row = "group block border-b border-line py-2.5 last:border-b-0";
@@ -115,38 +108,36 @@ export function MostLogged({
                     {meter}
                   </summary>
                   <div className="mt-2.5 border-l border-line pl-3">
-                    <PartList
-                      label={`${name} by subgenre`}
-                      parts={parts}
-                      href={(part) => href(name, part)}
-                    />
+                    <PartList label={`${name} by subgenre`} parts={parts} />
                     {tags && tags.length > 0 && (
                       <div className="mt-2 border-t border-line pt-2">
                         <p className="mb-1 font-mono text-xs text-ink-faint">
                           also tagged
                         </p>
-                        <PartList
-                          label={`${name} tags`}
-                          parts={tags}
-                          href={(part) => href(name, part)}
-                        />
+                        <PartList label={`${name} tags`} parts={tags} />
                       </div>
                     )}
-                    <Link
-                      href={href(name)}
-                      className="link mt-2 inline-block font-mono text-xs text-ink-faint hover:text-ink"
-                    >
-                      All {count}
-                    </Link>
                   </div>
                 </details>
               </li>
             );
           }
 
+          if (!linked) {
+            return (
+              <li key={name} className={row}>
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="truncate text-sm text-ink">{name}</span>
+                  {figure}
+                </span>
+                {meter}
+              </li>
+            );
+          }
+
           return (
             <li key={name}>
-              <Link href={href(name)} className={row}>
+              <Link href={searchHref(name)} className={row}>
                 <span className="flex items-baseline justify-between gap-3">
                   {label}
                   {figure}

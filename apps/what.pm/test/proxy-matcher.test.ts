@@ -25,7 +25,7 @@ describe("proxy matcher", () => {
     for (const path of [
       "/",
       "/year/2024",
-      "/genres/horror",
+      "/stats",
       "/search?q=kafka",
       "/createfoo",
       "/api/nanami",
