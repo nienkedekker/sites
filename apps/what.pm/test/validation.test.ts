@@ -107,3 +107,20 @@ describe("upNextSchema", () => {
     ).toBe(false);
   });
 });
+
+it("accepts manual book ids only for the corresponding title and author", () => {
+  const book = {
+    itemtype: "Book",
+    title: "Dune",
+    creator: "Frank Herbert",
+    externalId: "unmatched:dune-frank-herbert",
+  };
+  expect(upNextSchema.safeParse(book).success).toBe(true);
+  for (const patch of [
+    { creator: "" },
+    { title: "Another" },
+    { itemtype: "Movie" },
+  ]) {
+    expect(upNextSchema.safeParse({ ...book, ...patch }).success).toBe(false);
+  }
+});

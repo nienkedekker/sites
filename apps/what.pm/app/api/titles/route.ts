@@ -6,6 +6,7 @@ import { VALID_ITEM_TYPES } from "@/types/shared";
 
 const paramsSchema = z.object({
   type: z.enum(VALID_ITEM_TYPES),
+  scope: z.literal("discover").optional(),
   q: z.string().trim().min(2).max(200),
 });
 
@@ -21,7 +22,11 @@ export async function GET(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
   if (!data.user) return NextResponse.json([]);
 
-  const results = await searchTitles(params.data.type, params.data.q);
+  const results = await searchTitles(
+    params.data.type,
+    params.data.q,
+    params.data.scope,
+  );
   if (!results) {
     return NextResponse.json({ error: "Source unavailable" }, { status: 502 });
   }

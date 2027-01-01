@@ -6,7 +6,7 @@ export interface Suggestion {
   itemtype: ValidItemType;
   title: string;
   creator: string;
-  year: number;
+  year: number | null;
   reason: string;
   because: string[];
 }

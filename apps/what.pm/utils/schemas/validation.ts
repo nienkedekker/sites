@@ -2,7 +2,7 @@ import { z } from "zod";
 import { VALID_ITEM_TYPES } from "@/types/shared";
 import { ITEM_TYPES } from "@/utils/constants/app";
 import { getCurrentYear } from "@/utils/formatters/date";
-import { isExternalId } from "@/utils/data/external-ids";
+import { isExternalId, unmatchedId } from "@/utils/data/external-ids";
 
 const yearSchema = z
   .number()
@@ -104,7 +104,14 @@ export const upNextSchema = z
     title: pickTitle,
     creator: z.string().trim().max(200).optional(),
   })
-  .refine(hasExternalId, externalIdIssue);
+  .refine(
+    (pick) =>
+      hasExternalId(pick) ||
+      (pick.itemtype === "Book" &&
+        !!pick.creator &&
+        pick.externalId === unmatchedId(pick.title, pick.creator)),
+    externalIdIssue,
+  );
 
 const emailSchema = z
   .string()

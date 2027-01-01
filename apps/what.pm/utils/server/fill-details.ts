@@ -84,7 +84,9 @@ async function relinkUpNext(supabase: AdminClient, summary: FillSummary) {
     .like("external_id", "unmatched:%");
   if (error) throw new Error(`Reading up next: ${error.message}`);
   const rows = (data ?? []).filter(
-    (row) => isUnmatched(row.external_id) && row.published_year,
+    (row) =>
+      isUnmatched(row.external_id) &&
+      (row.published_year || (row.itemtype === "Book" && row.creator)),
   );
 
   for (const row of rows) {
@@ -93,7 +95,7 @@ async function relinkUpNext(supabase: AdminClient, summary: FillSummary) {
         itemtype: row.itemtype,
         title: row.title,
         creator: row.creator ?? "",
-        year: row.published_year!,
+        year: row.published_year,
         reason: "",
         because: [],
       },
@@ -102,7 +104,10 @@ async function relinkUpNext(supabase: AdminClient, summary: FillSummary) {
     const key = { itemtype: row.itemtype, external_id: row.external_id };
     const { error } = await supabase
       .from("wanted")
-      .update({ external_id: found.external_id })
+      .update({
+        external_id: found.external_id,
+        published_year: row.published_year ?? found.year,
+      })
       .match(key);
     // Already up next under its real id, so the placeholder can go
     if (error?.code === "23505") {

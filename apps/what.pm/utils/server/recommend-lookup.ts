@@ -1,4 +1,6 @@
 import "server-only";
+import { googleBookSearch, type GoogleVolume } from "./google-books";
+export type { GoogleVolume } from "./google-books";
 import { cacheLife } from "next/cache";
 import { nameKey } from "@/utils/data/names";
 import { isGoogleVolumeId, isOpenLibraryKey } from "@/utils/data/external-ids";
@@ -64,11 +66,6 @@ export function matchBook(
       inYear(b) - inYear(a) || (b.edition_count ?? 0) - (a.edition_count ?? 0),
   );
   return matches[0] ?? null;
-}
-
-export interface GoogleVolume {
-  id: string;
-  volumeInfo: { title?: string; authors?: string[]; publishedDate?: string };
 }
 
 export function matchGoogleBook(
@@ -144,18 +141,6 @@ async function bookSearch(title: string, author: string) {
   return data.docs;
 }
 
-async function googleBookSearch(title: string, author: string) {
-  const key = process.env.GOOGLE_API_KEY;
-  if (!key) return [];
-  const url = new URL("https://www.googleapis.com/books/v1/volumes");
-  url.searchParams.set("q", `${title} ${author}`);
-  url.searchParams.set("printType", "books");
-  url.searchParams.set("maxResults", "20");
-  url.searchParams.set("key", key);
-  const data = await getJson<{ items?: GoogleVolume[] }>(url);
-  return data.items ?? [];
-}
-
 async function screenSearch(kind: string, title: string) {
   const data = await getJson<{ results: TmdbResult[] }>(
     tmdbUrl(`/search/${kind}`, { query: title }),
@@ -201,7 +186,7 @@ async function screenDetails(itemtype: string, id: string) {
 async function findBook(
   title: string,
   creator: string,
-  year: number,
+  year?: number,
 ): Promise<Found | null> {
   "use cache: remote";
   // Open Library's title search finds nothing for a subtitle it doesn't
@@ -227,7 +212,7 @@ async function findBook(
   // Open Library adds new releases months late, Google Books has them
   // before they're out
   const volume = matchGoogleBook(
-    await googleBookSearch(mainPart, creator),
+    await googleBookSearch(`${mainPart} ${creator}`),
     title,
     creator,
     year,
@@ -274,8 +259,10 @@ async function findScreen(
 
 const find = ({ itemtype, title, creator, year }: Suggestion) =>
   itemtype === "Book"
-    ? findBook(title, creator, year)
-    : findScreen(itemtype, title, creator, year);
+    ? findBook(title, creator, year ?? undefined)
+    : year === null
+      ? null
+      : findScreen(itemtype, title, creator, year);
 
 export function lookUp(suggestions: Suggestion[]) {
   return mapLimit(suggestions, CONCURRENCY, async (suggestion) => {

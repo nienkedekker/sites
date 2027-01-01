@@ -1,4 +1,9 @@
 import "server-only";
+import { googleBookSearch } from "./google-books";
+import { googleCoverUrl } from "./covers";
+import { isGoogleVolumeId } from "@/utils/data/external-ids";
+import { isbnOf } from "@/utils/data/isbn";
+import { rankBooks } from "./rank-books";
 import { cacheLife } from "next/cache";
 import { ITEM_TYPES } from "@/utils/constants/app";
 import type { ValidItemType } from "@/types/shared";
@@ -13,14 +18,22 @@ import {
 
 const LIMIT = 6;
 
-async function searchBooks(query: string): Promise<ExternalResult[]> {
+async function libraryBooks(
+  query: string,
+  discover = false,
+  splitAuthor = discover,
+): Promise<ExternalResult[]> {
   const url = new URL("https://openlibrary.org/search.json");
-  url.searchParams.set("q", query);
+  const parts = splitAuthor && query.match(/^(.+?) by (.+)$/i);
+  if (parts) {
+    url.searchParams.set("title", parts[1]);
+    url.searchParams.set("author", parts[2]);
+  } else url.searchParams.set("q", query);
   url.searchParams.set(
     "fields",
     "key,title,author_name,first_publish_year,cover_i",
   );
-  url.searchParams.set("limit", String(LIMIT));
+  url.searchParams.set("limit", String(discover ? 30 : LIMIT));
 
   const data = await openLibraryJson<{
     docs: {
@@ -32,6 +45,8 @@ async function searchBooks(query: string): Promise<ExternalResult[]> {
     }[];
   }>(url);
 
+  // “by” can also be part of the title.
+  if (parts && !data.docs.length) return libraryBooks(query, true, false);
   return data.docs.map((doc) => ({
     id: doc.key,
     title: doc.title,
@@ -41,6 +56,35 @@ async function searchBooks(query: string): Promise<ExternalResult[]> {
       ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`
       : null,
   }));
+}
+
+async function googleBooks(query: string): Promise<ExternalResult[]> {
+  const volumes = await googleBookSearch(query, AbortSignal.timeout(2500));
+  return volumes.flatMap(({ id, volumeInfo: info }) => {
+    if (!isGoogleVolumeId(id) || !info?.title) return [];
+    return [
+      {
+        id,
+        title: info.title,
+        creator: info.authors?.[0] ?? null,
+        year: yearOf(info.publishedDate),
+        cover: googleCoverUrl(info.imageLinks?.thumbnail),
+      },
+    ];
+  });
+}
+
+async function discoverBooks(query: string) {
+  const isbn = isbnOf(query);
+  const [library, google] = await Promise.allSettled([
+    libraryBooks(isbn ?? query, true),
+    googleBooks(isbn ? `isbn:${isbn}` : query),
+  ]);
+  const primary = library.status === "fulfilled" ? library.value : [];
+  const secondary = google.status === "fulfilled" ? google.value : [];
+  if (library.status === "rejected" && !secondary.length) throw library.reason;
+  if (google.status === "rejected" && !primary.length) throw google.reason;
+  return rankBooks(isbn ? "" : query, [...primary, ...secondary]).slice(0, 30);
 }
 
 async function directorsOf(id: number) {
@@ -133,13 +177,17 @@ async function searchShows(query: string): Promise<ExternalResult[]> {
 export async function searchTitles(
   type: ValidItemType,
   query: string,
+  scope?: "discover",
 ): Promise<ExternalResult[] | null> {
   const trimmed = query.trim();
   if (trimmed.length < 2 || trimmed.length > 200) return [];
   if (type !== ITEM_TYPES.BOOK && !process.env.TMDB_API_KEY) return [];
 
   try {
-    if (type === ITEM_TYPES.BOOK) return await searchBooks(trimmed);
+    if (type === ITEM_TYPES.BOOK)
+      return scope === "discover"
+        ? await discoverBooks(trimmed)
+        : await libraryBooks(trimmed);
     if (type === ITEM_TYPES.MOVIE) return await searchMovies(trimmed);
     return await searchShows(trimmed);
   } catch (error) {

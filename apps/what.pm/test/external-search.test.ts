@@ -261,3 +261,71 @@ describe("getSeasonYears", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("Discover book search", () => {
+  const title = "The Book of the Dead";
+  const creator = "Jonathan Strahan";
+  const work = { key: "/works/OL45361449W", title, author_name: [creator] };
+  const volume = {
+    id: "Google123456",
+    volumeInfo: { title, authors: [creator], publishedDate: "2026-10-08" },
+  };
+  beforeEach(() => vi.stubEnv("GOOGLE_API_KEY", "test"));
+
+  it("ranks title and author above title alone, merging editions but keeping namesakes", async () => {
+    serve({
+      "/search.json": () => ({
+        docs: [
+          { ...work, key: "/works/OL1W", author_name: ["Someone Else"] },
+          work,
+        ],
+      }),
+      "/books/v1/volumes": () => ({ items: [volume] }),
+    });
+    const results = await searchTitles("Book", title + " Strahan", "discover");
+    expect(results).toHaveLength(2);
+    expect(results?.[0]).toMatchObject({ id: work.key, year: 2026, creator });
+  });
+
+  it("uses separate fields for an explicit author and survives Google failure", async () => {
+    const fetchMock = serve({ "/search.json": () => ({ docs: [work] }) });
+    expect(
+      await searchTitles("Book", title + " by " + creator, "discover"),
+    ).toHaveLength(1);
+    const params = new URL(fetchMock.mock.calls[0][0]).searchParams;
+    expect(params.get("title")).toBe(title);
+    expect(params.get("author")).toBe(creator);
+    expect(params.get("limit")).toBe("30");
+  });
+
+  it("normalizes pasted ISBNs and returns Google results if Open Library fails", async () => {
+    const fetchMock = serve({
+      "/books/v1/volumes": () => ({ items: [volume] }),
+    });
+    const results = await searchTitles(
+      "Book",
+      "ISBN-13: 978-0-00-880957-7",
+      "discover",
+    );
+    expect(results?.[0].id).toBe(volume.id);
+    expect(
+      fetchMock.mock.calls.map(([url]) => new URL(url).searchParams.get("q")),
+    ).toEqual(["9780008809577", "isbn:9780008809577"]);
+  });
+
+  it("puts exact titles first before limiting the combined list", async () => {
+    serve({
+      "/search.json": () => ({
+        docs: Array.from({ length: 30 }, (_, i) => ({
+          ...work,
+          key: "/works/OL" + i + "W",
+          title: title + " " + i,
+        })),
+      }),
+      "/books/v1/volumes": () => ({ items: [volume] }),
+    });
+    const results = await searchTitles("Book", title, "discover");
+    expect(results).toHaveLength(30);
+    expect(results?.[0].title).toBe(title);
+  });
+});
